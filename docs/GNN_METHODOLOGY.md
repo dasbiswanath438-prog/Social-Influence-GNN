@@ -1,21 +1,21 @@
 # GNN Methodology & Scientific Audit
 
 ## 1. Problem Formulation
-Given a social interaction network $G = (V, E)$ of students and six textual/JSON-structured digital-engagement attributes per student (`content_engagement_rate`, `discussion_participation`, `knowledge_sharing_frequency`, `content_creation_rate`, `interaction_diversity`, `learning_activity`), the task is **transductive multi-class node classification** over three behavioural categories: `good`, `average`, and `bad`.
+Given a social interaction network $G = (V, E)$ of students and six textual/JSON-structured digital-engagement attributes per student (`content_engagement_rate`, `discussion_participation`, `knowledge_sharing_frequency`, `content_creation_rate`, `interaction_diversity`, `learning_activity`), the task is **transductive multi-class node classification** over three behavioural categories (`target_column = behaviour_category`): `Catalyst` (index `0`), `Collaborator` (index `1`), and `Observer` (index `2`).
 
 ## 2. Graph Construction & Topology (`base_students.csv` + `friendship_edges.csv`)
 - **Nodes**: 600 unique users (`USR10001`–`USR10600`), 0 missing feature fields.
-  - Class balance: `good`: 270 (45.0%), `average`: 210 (35.0%), `bad`: 120 (20.0%).
+  - Class balance (`behaviour_category`): `Collaborator`: 303 (50.5%), `Catalyst`: 186 (31.0%), `Observer`: 111 (18.5%).
 - **Edges**: 3,117 undirected, unweighted edges with 0 self-loops and 0 duplicate pairs.
 - **Structural Metrics** (computed via `GraphRuntime.graph_summary()`):
   - Connected components: `1` (fully connected)
   - Graph density: `0.01735`
   - Average clustering coefficient: `0.085`
   - Degree distribution: min `1`, median `5.0`, mean `10.39`, max `78`
-  - **Edge homophily**: `2,307 / 3,117` (`74.01%`) of edges connect students with the same `personality` label (`0.3983` personality assortativity vs. `0.0567` gender assortativity). This strong label homophily validates using graph neighborhood smoothing.
+  - **Edge homophily**: `1,759 / 3,117` (`56.43%`) of edges connect students with the same `behaviour_category` label (`0.1488` class assortativity; `label_source: "ground_truth"`).
 
 ## 3. Feature Engineering
-Each student record is formatted via `make_doc(row)` into a single string concatenating `"<column>: <value>"` across all six engagement columns, then mapped to a 512-dimensional vector using `TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)` with the exact 512-term vocabulary and IDF weights (`min=1.0000`, `max=3.6205`) stored in `social_influence_gcn_model.pth`.
+Each student record is formatted via `make_doc(row)` into a single string concatenating `"<column>: <value>"` across all six engagement columns, then mapped to a 512-dimensional vector using `TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)` with the exact 512-term vocabulary and IDF weights (`min=1.0000`, `max=3.6609`) stored in `social_influence_gcn_model.pth`.
 
 ## 4. GCN Architecture
 Implemented in `ml-service/app/models.py` (`GraphConvolution` and `GCN`):

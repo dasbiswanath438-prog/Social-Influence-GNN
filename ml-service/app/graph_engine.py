@@ -61,12 +61,17 @@ class GraphRuntime:
         self.vectorizer: TfidfVectorizer | None = None
         self.vocab_by_index: dict[int, str] = {}
         self.class_names: list[str] = []
+        self.class_to_index: dict[str, int] = {}
+        self.target_column: str = "behaviour_category"
+        self.model_metadata: dict[str, Any] = {}
         self.load_error: str | None = None
 
         self.base_ids: list[str] = []
         self.base_id_set: set[str] = set()
         self.base_names: list[str] = []
         self.base_labels: list[str] = []
+        self.base_predicted_labels: list[str] = []
+        self.has_ground_truth_labels: bool = False
         self.base_x: np.ndarray | None = None
         self.base_edges: list[dict[str, str]] = []
         self.base_df: pd.DataFrame | None = None
@@ -75,12 +80,34 @@ class GraphRuntime:
         try:
             ckpt = torch.load(MODEL_PATH, map_location=DEVICE, weights_only=False)
             class_names = [str(c) for c in ckpt["class_names"]]
+            if "num_classes" in ckpt and int(ckpt["num_classes"]) != len(class_names):
+                raise ValueError("Checkpoint num_classes does not match len(class_names)")
+
+            raw_c2i = ckpt.get("class_to_index")
+            if raw_c2i is not None:
+                class_to_index = {str(k): int(v) for k, v in raw_c2i.items()}
+                expected = {name: idx for idx, name in enumerate(class_names)}
+                if class_to_index != expected:
+                    raise ValueError(
+                        f"Checkpoint class_to_index {class_to_index} disagrees with class_names {class_names}"
+                    )
+            else:
+                class_to_index = {name: idx for idx, name in enumerate(class_names)}
+
+            ckpt_features = ckpt.get("feature_columns")
+            if ckpt_features is not None and list(ckpt_features) != FEATURES:
+                raise ValueError(
+                    f"Checkpoint feature_columns {list(ckpt_features)} do not match expected {FEATURES}"
+                )
+
+            dropout = float(ckpt.get("dropout", 0.3))
             model = GCN(
                 int(ckpt["input_features"]),
                 int(ckpt["hidden_features"]),
                 len(class_names),
+                dropout=dropout,
             ).to(DEVICE)
-            model.load_state_dict(ckpt["model_state_dict"])
+            model.load_state_dict(ckpt["model_state_dict"], strict=True)
             model.eval()
 
             vocab = {str(k): int(v) for k, v in ckpt["tfidf_vocabulary"].items()}
@@ -96,6 +123,24 @@ class GraphRuntime:
             self.vectorizer = vectorizer
             self.vocab_by_index = {idx: term for term, idx in vocab.items()}
             self.class_names = class_names
+            self.class_to_index = class_to_index
+            self.target_column = str(ckpt.get("target_column", "behaviour_category"))
+            self.model_metadata = {
+                "checkpoint": MODEL_PATH.name,
+                "num_classes": len(class_names),
+                "classes": class_names,
+                "class_to_index": class_to_index,
+                "target_column": self.target_column,
+                "dropout": dropout,
+                "random_seed": ckpt.get("random_seed"),
+                "best_epoch": ckpt.get("best_epoch"),
+                "best_validation_loss": ckpt.get("best_validation_loss"),
+                "validation_accuracy": ckpt.get("validation_accuracy"),
+                "macro_f1": ckpt.get("macro_f1"),
+                "adjacency_matrix_shape": list(ckpt["adjacency_matrix_shape"])
+                if ckpt.get("adjacency_matrix_shape") is not None
+                else None,
+            }
             self.load_error = None
         except Exception as exc:
             self.load_error = str(exc)
@@ -109,6 +154,9 @@ class GraphRuntime:
             self.base_df = None
             self.base_ids = []
             self.base_id_set = set()
+            self.base_labels = []
+            self.base_predicted_labels = []
+            self.has_ground_truth_labels = False
             self.base_x = None
             self.base_edges = []
             return
@@ -126,7 +174,10 @@ class GraphRuntime:
         self.base_ids = df[idcol].tolist()
         self.base_id_set = set(self.base_ids)
         self.base_names = df["name"].astype(str).tolist() if "name" in df.columns else self.base_ids
-        self.base_labels = df["personality"].astype(str).tolist() if "personality" in df.columns else []
+        self.has_ground_truth_labels = self.target_column in df.columns
+        self.base_labels = (
+            df[self.target_column].astype(str).tolist() if self.has_ground_truth_labels else []
+        )
         docs = [make_doc(row) for row in df.to_dict("records")]
         self.base_x = self.vectorizer.transform(docs).toarray().astype(np.float32)
 
@@ -138,6 +189,21 @@ class GraphRuntime:
             ]
         else:
             self.base_edges = []
+
+        if self.model is not None and self.base_x is not None and self.class_names:
+            adj = normalized_adjacency(self.base_ids, self.base_edges)
+            with torch.no_grad():
+                probs = (
+                    self.model(
+                        torch.tensor(self.base_x, device=DEVICE),
+                        torch.tensor(adj, device=DEVICE),
+                    )
+                    .cpu()
+                    .numpy()
+                )
+            self.base_predicted_labels = [self.class_names[int(np.argmax(p))] for p in probs]
+        else:
+            self.base_predicted_labels = []
 
     def _build_transductive_inputs(
         self,
@@ -229,9 +295,12 @@ class GraphRuntime:
             "kind": kind,
             "model": {
                 "architecture": "2-layer GCN",
+                "checkpoint": MODEL_PATH.name,
                 "input_features": int(self.checkpoint["input_features"]),
                 "hidden_features": int(self.checkpoint["hidden_features"]),
                 "classes": self.class_names,
+                "class_to_index": self.class_to_index,
+                "target_column": self.target_column,
                 "inference_only": True,
             },
             "graph": {
@@ -332,6 +401,7 @@ class GraphRuntime:
             "student_id": sid,
             "kind": kind,
             "predicted_class": pred_class,
+            "classes": self.class_names,
             "baseline_probabilities": baseline_res["probabilities"],
             "updated_probabilities": updated_res["probabilities"],
             "graph_shift_delta": delta,
@@ -348,8 +418,11 @@ class GraphRuntime:
         if self.base_df is None or self.base_x is None:
             raise FileNotFoundError("Base dataset is missing")
 
+        active_labels = self.base_labels if self.has_ground_truth_labels else self.base_predicted_labels
+        label_source = "ground_truth" if self.has_ground_truth_labels else "model_predictions"
+
         g = nx.Graph()
-        for sid, name, label in zip(self.base_ids, self.base_names, self.base_labels or [""] * len(self.base_ids)):
+        for sid, name, label in zip(self.base_ids, self.base_names, active_labels or [""] * len(self.base_ids)):
             g.add_node(sid, name=name, label=label)
         for e in self.base_edges:
             if e["source_id"] in self.base_id_set and e["target_id"] in self.base_id_set:
@@ -358,7 +431,7 @@ class GraphRuntime:
         degs = [d for _, d in g.degree()]
         same_label = (
             sum(1 for u, v in g.edges() if g.nodes[u].get("label") == g.nodes[v].get("label"))
-            if self.base_labels
+            if active_labels
             else 0
         )
 
@@ -378,9 +451,15 @@ class GraphRuntime:
                         break
 
         sub = g.subgraph(bfs_nodes)
-        label_counts: dict[str, int] = {}
-        for lbl in self.base_labels:
+        label_counts: dict[str, int] = {c: 0 for c in self.class_names}
+        for lbl in active_labels:
             label_counts[lbl] = label_counts.get(lbl, 0) + 1
+
+        assortativity = (
+            round(float(nx.attribute_assortativity_coefficient(g, "label")), 4)
+            if active_labels
+            else None
+        )
 
         return {
             "stats": {
@@ -394,12 +473,11 @@ class GraphRuntime:
                 "degree_mean": round(float(np.mean(degs)), 2) if degs else 0.0,
                 "degree_max": int(max(degs)) if degs else 0,
                 "edge_homophily": round(same_label / max(g.number_of_edges(), 1), 4),
-                "personality_assortativity": round(
-                    float(nx.attribute_assortativity_coefficient(g, "label")), 4
-                )
-                if self.base_labels
-                else None,
+                "class_assortativity": assortativity,
+                "personality_assortativity": assortativity,
                 "class_distribution": label_counts,
+                "classes": self.class_names,
+                "label_source": label_source,
             },
             "sample_subgraph": {
                 "node_count": sub.number_of_nodes(),

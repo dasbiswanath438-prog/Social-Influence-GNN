@@ -48,12 +48,16 @@ test.before(async () => {
         assert.ok(hasCommunityPeers, 'Backend must forward community_students for transductive graph inference');
         response.writeHead(200, { 'Content-Type': 'application/json' });
         response.end(JSON.stringify({
-          predicted_class: hasEdges ? 'good' : 'average',
+          predicted_class: hasEdges ? 'Collaborator' : 'Observer',
           probabilities: hasEdges
-            ? { good: 72.5, bad: 5.5, average: 22.0 }
-            : { good: 30.0, bad: 15.0, average: 55.0 },
+            ? { Catalyst: 18.0, Collaborator: 72.5, Observer: 9.5 }
+            : { Catalyst: 15.0, Collaborator: 30.0, Observer: 55.0 },
           kind: payload.kind || 'baseline',
-          model: { architecture: '2-layer GCN', inference_only: true },
+          model: {
+            architecture: '2-layer GCN',
+            classes: ['Catalyst', 'Collaborator', 'Observer'],
+            inference_only: true
+          },
           graph: {
             nodes: 602,
             base_edges: 3117,
@@ -61,6 +65,23 @@ test.before(async () => {
             additional_edges: payload.edges.length
           },
           limitations: ['Test mock limitation']
+        }));
+        return;
+      }
+      if (request.url === '/explain') {
+        const payload = JSON.parse(raw || '{}');
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({
+          student_id: payload.student?.student_id,
+          kind: payload.kind || 'updated',
+          predicted_class: 'Collaborator',
+          classes: ['Catalyst', 'Collaborator', 'Observer'],
+          baseline_probabilities: { Catalyst: 15.0, Collaborator: 30.0, Observer: 55.0 },
+          updated_probabilities: { Catalyst: 18.0, Collaborator: 72.5, Observer: 9.5 },
+          graph_shift_delta: { Catalyst: 3.0, Collaborator: 42.5, Observer: -45.5 },
+          top_tfidf_attributions: [{ term: 'discord', tfidf_weight: 0.42, attribution: 0.015, direction: 'supports' }],
+          neighbors: [],
+          graph: { nodes: 602, community_edges: payload.edges?.length || 0, direct_edges: payload.edges?.length || 0 }
         }));
         return;
       }
@@ -102,12 +123,12 @@ test('full teacher-student onboarding, authorization, connection, and prediction
   assert.equal(health.data.mlService.model_loaded, true);
 
   // Reject missing or wrong teacher setup key
-  const badSetup = await req('POST', '/api/auth/setup-teacher', {
-    name: 'Bad',
+  const unauthorizedSetup = await req('POST', '/api/auth/setup-teacher', {
+    name: 'Unauthorized Teacher',
     email: `${testRunId}@example.edu`,
     password: 'StrongPassword123!'
   });
-  assert.equal(badSetup.status, 403);
+  assert.equal(unauthorizedSetup.status, 403);
 
   // Create teacher
   const teacherEmail = `${testRunId}_teacher@example.edu`;
@@ -181,7 +202,8 @@ test('full teacher-student onboarding, authorization, connection, and prediction
   // Student runs baseline prediction
   const basePred = await req('POST', '/api/predict', { communityId, kind: 'baseline' }, studentAuth);
   assert.equal(basePred.status, 200);
-  assert.equal(basePred.data.prediction.predictedClass, 'average');
+  assert.equal(basePred.data.prediction.predictedClass, 'Observer');
+  assert.equal(basePred.data.prediction.isLegacy, false);
 
   // Student declares undirected connection to S2
   const connRes = await req('POST', '/api/connections', { communityId, targetStudentId: s2 }, studentAuth);
@@ -190,8 +212,29 @@ test('full teacher-student onboarding, authorization, connection, and prediction
   // Student runs updated prediction with community graph
   const updPred = await req('POST', '/api/predict', { communityId, kind: 'updated' }, studentAuth);
   assert.equal(updPred.status, 200);
-  assert.equal(updPred.data.prediction.predictedClass, 'good');
+  assert.equal(updPred.data.prediction.predictedClass, 'Collaborator');
   assert.equal(updPred.data.graph.community_edges, 1);
+
+  // Student runs explainability
+  const explRes = await req('POST', '/api/ml/explain', { communityId, kind: 'updated' }, studentAuth);
+  assert.equal(explRes.status, 200);
+  assert.equal(explRes.data.predicted_class, 'Collaborator');
+
+  // Legacy predictions stored in MongoDB remain readable without silent relabelling
+  await Prediction.create({
+    communityId,
+    studentId: s1,
+    kind: 'baseline',
+    probabilities: { good: 70.0, bad: 10.0, average: 20.0 },
+    predictedClass: 'good',
+    graphVersion: 0
+  });
+  const histRes = await req('GET', '/api/predictions/me', undefined, studentAuth);
+  assert.equal(histRes.status, 200);
+  const legacyItem = histRes.data.find((p) => p.predictedClass === 'good');
+  assert.ok(legacyItem, 'Legacy prediction should remain readable');
+  assert.equal(legacyItem.isLegacy, true);
+  assert.equal(legacyItem.probabilities.good, 70.0);
 
   // Student can remove connection
   const delConn = await req('DELETE', '/api/connections', { communityId, targetStudentId: s2 }, studentAuth);

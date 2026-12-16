@@ -4,9 +4,14 @@
   let communities = [];
   let activeCommunityId = localStorage.getItem('sig_community') || '';
   let cachedBenchmarks = null;
+  let activeClasses = ['Catalyst', 'Collaborator', 'Observer'];
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  function classKey(cls) {
+    return String(cls || '').trim().toLowerCase();
+  }
 
   function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, (c) => ({
@@ -65,8 +70,11 @@
       $('#dbStat').textContent = h.database === 'connected' ? 'Connected' : 'Disconnected';
       const ml = h.mlService || {};
       if (ml.reachable && ml.model_loaded) {
+        if (Array.isArray(ml.classes) && ml.classes.length === 3) {
+          activeClasses = ml.classes.map(String);
+        }
         $('#modelStat').textContent = 'Loaded';
-        $('#modelMeta').textContent = `${ml.architecture || '2-layer GCN'} (${ml.device || 'cpu'})`;
+        $('#modelMeta').textContent = `${ml.architecture || '2-layer GCN'} (${ml.device || 'cpu'}) | ${activeClasses.join(', ')}`;
       } else {
         $('#modelStat').textContent = ml.reachable ? 'Error' : 'Offline';
         $('#modelMeta').textContent = ml.load_error || ml.error || 'Start uvicorn on port 8000';
@@ -226,7 +234,7 @@
           <div class="list-item">
             <div>
               <small>Created ${new Date(inv.createdAt).toLocaleDateString()} | Expires ${new Date(inv.expiresAt).toLocaleDateString()}</small><br>
-              <span class="tag ${inv.revoked ? 'bad' : 'good'}">${inv.revoked ? 'Revoked' : 'Active'}</span>
+              <span class="tag ${inv.revoked ? 'err' : 'ok'}">${inv.revoked ? 'Revoked' : 'Active'}</span>
             </div>
             ${inv.revoked ? '' : `<button type="button" class="danger revoke-inv-btn" data-iid="${esc(inv._id)}">Revoke</button>`}
           </div>
@@ -470,10 +478,32 @@
 
   function classColor(node) {
     if (node.isSelf) return '#6395c9';
-    if (node.class === 'good') return '#5e9e7e';
-    if (node.class === 'average') return '#b89646';
-    if (node.class === 'bad') return '#b8635c';
+    const k = classKey(node.class);
+    if (k === 'catalyst') return '#d49a45';
+    if (k === 'collaborator') return '#4ea885';
+    if (k === 'observer') return '#9b84d6';
     return '#7f8c9d';
+  }
+
+  function drawNodeShape(node, r) {
+    const k = classKey(node.class);
+    ctx.beginPath();
+    if (node.isSelf) {
+      ctx.rect(node.x - r, node.y - r, r * 2, r * 2);
+    } else if (k === 'catalyst') {
+      ctx.moveTo(node.x, node.y - r * 1.15);
+      ctx.lineTo(node.x + r * 1.15, node.y);
+      ctx.lineTo(node.x, node.y + r * 1.15);
+      ctx.lineTo(node.x - r * 1.15, node.y);
+      ctx.closePath();
+    } else if (k === 'observer') {
+      ctx.moveTo(node.x, node.y - r * 1.15);
+      ctx.lineTo(node.x + r * 1.05, node.y + r * 0.9);
+      ctx.lineTo(node.x - r * 1.05, node.y + r * 0.9);
+      ctx.closePath();
+    } else {
+      ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
+    }
   }
 
   function layoutGraph(nodes, edges) {
@@ -592,8 +622,7 @@
 
       ctx.globalAlpha = matches ? (sel && !isSelected && !isNbr ? 0.35 : 1) : 0.15;
       ctx.fillStyle = classColor(n);
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, isSelected ? r + 2.5 : r, 0, Math.PI * 2);
+      drawNodeShape(n, isSelected ? r + 2.5 : r);
       ctx.fill();
 
       if (isSelected || isNbr || graphState.nodes.length <= 35) {
@@ -634,10 +663,10 @@
     });
     $('#nodeInspector').innerHTML = `
       <div><b>${esc(node.id)}</b>${node.label && node.label !== node.id ? ` (${esc(node.label)})` : ''}</div>
-      <div class="muted">Degree: ${node.degree} ${node.class ? `| Class: <span class="tag ${esc(node.class)}">${esc(node.class)}</span>` : ''}</div>
+      <div class="muted">Degree: ${node.degree} ${node.class ? `| Category: <span class="tag ${esc(classKey(node.class))}">${esc(node.class)}</span>` : ''}</div>
       <div class="subblock">
         <h4>Neighbors (${nbrs.length})</h4>
-        <div class="pill-grid">${nbrs.length ? nbrs.map((nb) => `<span class="tag ${esc(nb.class || '')}">${esc(nb.id)}</span>`).join('') : '<span class="muted">Isolated node</span>'}</div>
+        <div class="pill-grid">${nbrs.length ? nbrs.map((nb) => `<span class="tag ${esc(classKey(nb.class))}">${esc(nb.id)}${nb.class ? ` (${esc(nb.class)})` : ''}</span>`).join('') : '<span class="muted">Isolated node</span>'}</div>
       </div>
     `;
   }
@@ -689,10 +718,18 @@
     try {
       if (src === 'reference') {
         const g = await api('/public/graph-summary?limit=120');
+        if (Array.isArray(g.stats?.classes) && g.stats.classes.length === 3) {
+          activeClasses = g.stats.classes.map(String);
+        }
         layoutGraph(g.sample_subgraph.nodes, g.sample_subgraph.edges);
         const st = g.stats;
+        const assort = st.class_assortativity ?? st.personality_assortativity;
+        const dist = activeClasses
+          .map((c) => `${c}: ${st.class_distribution?.[c] ?? 0}`)
+          .join(', ');
+        const srcTag = st.label_source === 'model_predictions' ? 'Model-predicted categories' : 'Ground-truth categories';
         $('#graphMetaBar').textContent =
-          `Base Network: ${st.nodes} nodes, ${st.edges} edges | Homophily: ${(st.edge_homophily * 100).toFixed(1)}% | Assortativity: ${st.personality_assortativity} | Sample: ${g.sample_subgraph.node_count} nodes`;
+          `Base Network: ${st.nodes} nodes, ${st.edges} edges | Homophily: ${(st.edge_homophily * 100).toFixed(1)}% | Assortativity: ${assort ?? 'n/a'} | ${srcTag}: ${dist} | Sample: ${g.sample_subgraph.node_count} nodes`;
       } else {
         if (!token || !activeCommunityId) {
           layoutGraph([], []);
@@ -714,19 +751,20 @@
   $('#graphSourceSelect').addEventListener('change', loadActiveGraph);
 
   // ---- Predictions & Explainability ----
-  function renderProbBars(probs, title, badgeClass) {
+  function renderProbBars(probs, title, badgeClass, classes = activeClasses) {
     return `
       <div class="subblock">
         <div class="section-head-tight">
           <b>${esc(title)}</b>
-          <span class="tag ${esc(badgeClass)}">${esc(badgeClass)}</span>
+          <span class="tag ${esc(classKey(badgeClass))}">${esc(badgeClass)}</span>
         </div>
-        ${['good', 'average', 'bad'].map((cls) => {
+        ${classes.map((cls) => {
           const val = Number(probs?.[cls] || 0);
+          const key = classKey(cls);
           return `
             <div class="prob-row">
-              <div class="prob-label"><span>${cls}</span><span>${val.toFixed(2)}%</span></div>
-              <div class="bar-track"><div class="bar-fill bar-${cls}" style="width:${Math.min(100, val)}%"></div></div>
+              <div class="prob-label"><span>${esc(cls)}</span><span>${val.toFixed(2)}%</span></div>
+              <div class="bar-track"><div class="bar-fill bar-${esc(key)}" style="width:${Math.min(100, val)}%"></div></div>
             </div>
           `;
         }).join('')}
@@ -740,32 +778,54 @@
       body.innerHTML = '<tr><td colspan="7" class="muted">No prediction runs recorded yet.</td></tr>';
       return;
     }
-    body.innerHTML = items.slice().reverse().map((p) => `
-      <tr>
-        <td>${new Date(p.createdAt).toLocaleString()}</td>
-        <td><code>${esc(p.kind)}</code></td>
-        <td><span class="tag ${esc(p.predictedClass)}">${esc(p.predictedClass)}</span></td>
-        <td>${Number(p.probabilities?.good || 0).toFixed(2)}</td>
-        <td>${Number(p.probabilities?.average || 0).toFixed(2)}</td>
-        <td>${Number(p.probabilities?.bad || 0).toFixed(2)}</td>
-        <td>${p.graphInfo?.communityEdges ?? p.graphVersion ?? 0}</td>
-      </tr>
-    `).join('');
+    body.innerHTML = items.slice().reverse().map((p) => {
+      const isLegacy = Boolean(p.isLegacy) || !activeClasses.includes(p.predictedClass);
+      const clsTag = `<span class="tag ${esc(classKey(p.predictedClass))}">${esc(p.predictedClass)}</span>`;
+      if (isLegacy) {
+        const legacyProbs = Object.entries(p.probabilities || {})
+          .map(([k, v]) => `${k}: ${Number(v || 0).toFixed(2)}%`)
+          .join(', ');
+        return `
+          <tr>
+            <td>${new Date(p.createdAt).toLocaleString()}</td>
+            <td><code>${esc(p.kind)}</code></td>
+            <td>${clsTag} <span class="tag legacy" title="Saved under previous model checkpoint (${esc(legacyProbs)})">Legacy</span></td>
+            <td class="muted" colspan="3" title="${esc(legacyProbs)}">Legacy checkpoint (${esc(legacyProbs)})</td>
+            <td>${p.graphInfo?.communityEdges ?? p.graphVersion ?? 0}</td>
+          </tr>
+        `;
+      }
+      return `
+        <tr>
+          <td>${new Date(p.createdAt).toLocaleString()}</td>
+          <td><code>${esc(p.kind)}</code></td>
+          <td>${clsTag}</td>
+          <td>${Number(p.probabilities?.Catalyst || 0).toFixed(2)}</td>
+          <td>${Number(p.probabilities?.Collaborator || 0).toFixed(2)}</td>
+          <td>${Number(p.probabilities?.Observer || 0).toFixed(2)}</td>
+          <td>${p.graphInfo?.communityEdges ?? p.graphVersion ?? 0}</td>
+        </tr>
+      `;
+    }).join('');
 
-    const latestBase = items.filter((p) => p.kind === 'baseline').slice(-1)[0];
-    const latestUpd = items.filter((p) => p.kind === 'updated').slice(-1)[0];
+    const activeItems = items.filter((p) => !p.isLegacy && activeClasses.includes(p.predictedClass));
+    const latestBase = activeItems.filter((p) => p.kind === 'baseline').slice(-1)[0];
+    const latestUpd = activeItems.filter((p) => p.kind === 'updated').slice(-1)[0];
     if (latestBase || latestUpd) {
       const parts = [];
-      if (latestBase) parts.push(renderProbBars(latestBase.probabilities, 'Latest Baseline (Isolated)', latestBase.predictedClass));
-      if (latestUpd) parts.push(renderProbBars(latestUpd.probabilities, 'Latest Updated (Community Graph)', latestUpd.predictedClass));
+      if (latestBase) parts.push(renderProbBars(latestBase.probabilities, 'Latest Baseline (Isolated)', latestBase.predictedClass, activeClasses));
+      if (latestUpd) parts.push(renderProbBars(latestUpd.probabilities, 'Latest Updated (Community Graph)', latestUpd.predictedClass, activeClasses));
       if (latestBase && latestUpd) {
-        const deltas = ['good', 'average', 'bad'].map((c) => {
+        const deltas = activeClasses.map((c) => {
           const d = (latestUpd.probabilities?.[c] || 0) - (latestBase.probabilities?.[c] || 0);
           return `${c}: ${d >= 0 ? '+' : ''}${d.toFixed(2)} pp`;
         }).join(' | ');
-        parts.push(`<div class="notice">Graph shift (Updated minus Baseline): ${deltas}</div>`);
+        parts.push(`<div class="notice">Graph shift (Updated minus Baseline): ${esc(deltas)}</div>`);
       }
+      parts.push('<div class="muted" style="margin-top:8px;font-size:12px;">Model predictions are statistical associations derived from the 6 engagement features and graph context, not permanent descriptions of student identity.</div>');
       $('#predictionComparison').innerHTML = parts.join('');
+    } else if (items.length) {
+      $('#predictionComparison').innerHTML = '<div class="notice">Only legacy checkpoint predictions are recorded so far. Run Baseline or Updated above to evaluate with the active Catalyst / Collaborator / Observer model.</div>';
     }
   }
 
@@ -814,15 +874,21 @@
       const termsHtml = (res.top_tfidf_attributions || []).slice(0, 8).map((t) => `
         <div class="list-item">
           <code>${esc(t.term)}</code>
-          <span class="tag ${t.direction === 'supports' ? 'good' : 'bad'}">${t.direction} (${t.attribution >= 0 ? '+' : ''}${t.attribution})</span>
+          <span class="tag ${t.direction === 'supports' ? 'ok' : 'err'}">${t.direction} (${t.attribution >= 0 ? '+' : ''}${t.attribution})</span>
         </div>
       `).join('');
       const nbrsHtml = (res.neighbors || []).length
-        ? res.neighbors.map((n) => `<span class="tag ${esc(n.predicted_class)}">${esc(n.student_id)}: ${esc(n.predicted_class)}</span>`).join('')
+        ? res.neighbors.map((n) => `<span class="tag ${esc(classKey(n.predicted_class))}">${esc(n.student_id)}: ${esc(n.predicted_class)}</span>`).join('')
         : '<span class="muted">No direct community neighbors connected.</span>';
+      const shiftHtml = (res.classes || activeClasses).map((c) => {
+        const u = Number(res.updated_probabilities?.[c] || 0).toFixed(2);
+        const d = Number(res.graph_shift_delta?.[c] || 0);
+        return `${esc(c)}: ${u}% (${d >= 0 ? '+' : ''}${d.toFixed(2)} pp)`;
+      }).join(' | ');
       panel.innerHTML = `
-        <div class="muted">Target class: <span class="tag ${esc(res.predicted_class)}">${esc(res.predicted_class)}</span> | Direct edges: ${res.graph?.direct_edges || 0}</div>
-        <div class="subblock"><h4>Top TF-IDF Feature Attributions</h4><div class="list-stack">${termsHtml}</div></div>
+        <div class="muted">Target category: <span class="tag ${esc(classKey(res.predicted_class))}">${esc(res.predicted_class)}</span> | Direct edges: ${res.graph?.direct_edges || 0}</div>
+        <div class="muted" style="margin-top:6px;font-size:12px;">${shiftHtml}</div>
+        <div class="subblock"><h4>Top TF-IDF Feature Attributions (for ${esc(res.predicted_class)})</h4><div class="list-stack">${termsHtml}</div></div>
         <div class="subblock"><h4>Connected Peers</h4><div class="pill-grid">${nbrsHtml}</div></div>
       `;
     } catch (err) {
@@ -849,12 +915,40 @@
 
   async function loadBenchmarks() {
     const body = $('#benchmarkTableBody');
+    const confusionBox = $('#confusionBox');
     body.innerHTML = '<tr><td colspan="9" class="muted">Loading evaluation benchmarks...</td></tr>';
     try {
       const data = await api('/public/benchmarks');
       cachedBenchmarks = data;
+      if (Array.isArray(data.dataset?.classes) && data.dataset.classes.length === 3) {
+        activeClasses = data.dataset.classes.map(String);
+      }
+      if (data.evaluated === false || !data.models?.length) {
+        confusionBox.classList.add('hidden');
+        confusionBox.innerHTML = '';
+        const cm = data.checkpoint_metrics || {};
+        const valAcc = cm.validation_accuracy != null ? `${(Number(cm.validation_accuracy) * 100).toFixed(2)}%` : 'n/a';
+        const macroF1 = cm.macro_f1 != null ? Number(cm.macro_f1).toFixed(4) : 'n/a';
+        $('#benchmarkMeta').textContent =
+          data.message || 'Active checkpoint loaded, but independent comparative benchmarks are not available yet.';
+        body.innerHTML = `
+          <tr>
+            <td><b>${esc(cm.checkpoint || 'social_influence_gcn_model.pth')}</b></td>
+            <td>GCN (${esc((data.dataset?.classes || activeClasses).join(' / '))})</td>
+            <td>Yes</td>
+            <td>${cm.parameters ? Number(cm.parameters).toLocaleString() : '37,187'}</td>
+            <td>n/a (checkpoint ep=${esc(cm.best_epoch ?? 'n/a')})</td>
+            <td><b>${valAcc}</b> (checkpoint metadata)</td>
+            <td>${macroF1}</td>
+            <td>n/a</td>
+            <td>n/a</td>
+          </tr>
+        `;
+        return;
+      }
+
       $('#benchmarkMeta').textContent =
-        `Dataset: ${data.dataset.total_nodes} nodes, ${data.dataset.total_edges} edges (${data.dataset.train_nodes} train / ${data.dataset.val_nodes} validation, seed=${data.dataset.seed}). Click a row to inspect its confusion matrix.`;
+        `Dataset: ${data.dataset.total_nodes} nodes, ${data.dataset.total_edges} edges (${data.dataset.train_nodes} train / ${data.dataset.val_nodes} validation, seed=${data.dataset.seed}). Classes: ${data.dataset.classes.join(', ')}. Click a row to inspect its confusion matrix.`;
       body.innerHTML = data.models.map((m, idx) => `
         <tr class="clickable" data-midx="${idx}">
           <td><b>${esc(m.model)}</b></td>

@@ -18,11 +18,11 @@ Edunexus is a full-stack research application integrating a **Node/Express + Mon
   - Transductive community graph forwarding (`POST /api/predict` sends the requesting student, all community peer records, and community edges so peer connections participate in GCN message passing).
 - **ML & GNN Service (`ml-service/`)**:
   - FastAPI service (`app/main.py`) backed by modular PyTorch models (`app/models.py`), cached graph runtime & explainability (`app/graph_engine.py`), and reproducible benchmarking (`app/benchmarks.py`).
-  - **Checkpoint (`ml-service/models/social_influence_gcn_model.pth`)**: 2-layer GCN (`512 -> 64 -> 64 -> 3`, `37,187` parameters) with 512-term TF-IDF vocabulary (`ngram_range=(1,2)`, `sublinear_tf=True`) and saved IDF vector, predicting `['good', 'bad', 'average']`.
+  - **Checkpoint (`ml-service/models/social_influence_gcn_model.pth`)**: 2-layer GCN (`512 -> 64 -> 64 -> 3`, `37,187` parameters, `dropout=0.3`, `target_column='behaviour_category'`) with 512-term TF-IDF vocabulary (`ngram_range=(1,2)`, `sublinear_tf=True`) and saved IDF vector, predicting `['Catalyst', 'Collaborator', 'Observer']` (`class_to_index`: `{'Catalyst': 0, 'Collaborator': 1, 'Observer': 2}`). Previous checkpoint is backed up in `ml-service/models/backup/`.
   - **Reference Dataset (`ml-service/data/`)**:
-    - `base_students.csv`: 600 students (`USR10001` to `USR10600`), 6 engagement columns, 0 missing values (`good`: 270, `average`: 210, `bad`: 120).
-    - `friendship_edges.csv`: 3,117 undirected edges across all 600 nodes (`1` connected component, `0` self-loops, `74.01%` class homophily, `0.3983` personality assortativity).
-    - `historical_predictions.csv`: 480 `training` and 120 `validation` rows; verified **600/600 class match** (`75.42%` train accuracy, `70.00%` validation accuracy) against the loaded checkpoint.
+    - `base_students.csv`: 600 students (`USR10001` to `USR10600`), 6 engagement columns, `behaviour_category` target column (`Collaborator`: 303, `Catalyst`: 186, `Observer`: 111), 0 missing values. Previous dataset backed up in `ml-service/data/backup/`.
+    - `friendship_edges.csv`: 3,117 undirected edges across all 600 nodes (`1` connected component, `0` self-loops, `56.43%` `behaviour_category` edge homophily, `0.1488` class assortativity).
+    - `historical_predictions.csv`: legacy evaluation archive (`480` training / `120` validation) from the prior `good`/`bad`/`average` checkpoint, retained for historical reference only.
 
 ---
 

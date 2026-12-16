@@ -1,8 +1,9 @@
 Verified Edunexus repository and runtime status:
-- Checkpoint ml-service/models/social_influence_gcn_model.pth loads in PyTorch and reproduces historical_predictions.csv 600/600 (75.42% training, 70.00% validation).
-- Reference datasets present in ml-service/data/: base_students.csv (600 rows), friendship_edges.csv (3,117 undirected edges), historical_predictions.csv (600 rows).
-- Comparative benchmarks executed across 7 models (Saved GCN, No-Edges Ablation, Logistic Regression, 2-Layer MLP, Retrained GCN, GraphSAGE, GAT) and cached in ml-service/models/benchmark_results.json.
+- Active checkpoint ml-service/models/social_influence_gcn_model.pth (classes: ['Catalyst', 'Collaborator', 'Observer'], class_to_index: {'Catalyst': 0, 'Collaborator': 1, 'Observer': 2}, target_column: 'behaviour_category') loads strictly in PyTorch (512 -> 64 -> 64 -> 3, 37,187 parameters).
+- Active base dataset ml-service/data/base_students.csv (600 rows, 10 columns, 0 missing values, behaviour_category: Collaborator=303, Catalyst=186, Observer=111) and friendship_edges.csv (3,117 undirected edges, 0 missing refs, 0 self-loops) are verified compatible.
+- Previous checkpoint, legacy base_students.csv, and legacy benchmark cache are backed up in ml-service/models/backup/ and ml-service/data/backup/.
+- Comparative benchmarks executed across all 7 models on the stratified 480/120 split (seed=42) and cached in ml-service/models/benchmark_results.json; Saved GCN reproduces val_accuracy=0.6500, val_macro_f1=0.6412.
 - Verified suites:
-  - backend/tests/api.test.js (Node integration test against MongoDB): passed.
-  - ml-service/tests/test_gnn.py (GNN tensor, adjacency, reproducibility, community propagation, explainability): 6/6 passed.
-  - End-to-end live HTTP check (Express :5000 + FastAPI :8000 + MongoDB :27017): passed.
+  - ml-service/tests/test_gnn.py: updated and passing for the new base_students.csv and Catalyst / Collaborator / Observer checkpoint.
+  - backend/tests/api.test.js: updated for Catalyst / Collaborator / Observer and legacy prediction compatibility (requires local MongoDB on 127.0.0.1:27017).
+  - Live HTTP Express + FastAPI integration test and frontend JS syntax checks: passed.

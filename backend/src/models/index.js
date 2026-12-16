@@ -38,12 +38,16 @@ const connectionSchema = new mongoose.Schema({
 }, { timestamps: true });
 connectionSchema.index({ communityId: 1, a: 1, b: 1 }, { unique: true });
 
+const ACTIVE_CLASSES = ['Catalyst', 'Collaborator', 'Observer'];
+
 const predictionSchema = new mongoose.Schema({
   communityId: { type: mongoose.Schema.Types.ObjectId, ref: 'Community', required: true },
   studentId: { type: String, required: true },
   kind: { type: String, enum: ['baseline', 'updated'], required: true },
-  probabilities: { good: Number, bad: Number, average: Number },
-  predictedClass: String,
+  probabilities: { type: mongoose.Schema.Types.Mixed, required: true },
+  predictedClass: { type: String, required: true },
+  modelVersion: { type: String, default: 'legacy-gcn-v1' },
+  classes: { type: [String], default: undefined },
   graphVersion: Number,
   graphInfo: {
     nodes: Number,
@@ -69,6 +73,7 @@ const studentRecordSchema = new mongoose.Schema({
 studentRecordSchema.index({ communityId: 1, studentId: 1 }, { unique: true });
 
 module.exports = {
+  ACTIVE_CLASSES,
   User: mongoose.model('User', userSchema),
   Community: mongoose.model('Community', communitySchema),
   Invite: mongoose.model('Invite', inviteSchema),

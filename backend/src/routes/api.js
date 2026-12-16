@@ -6,10 +6,11 @@ const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
 const Papa = require('papaparse');
 const auth = require('../middleware/auth');
-const { User, Community, Invite, Connection, Prediction, StudentRecord } = require('../models');
+const { ACTIVE_CLASSES, User, Community, Invite, Connection, Prediction, StudentRecord } = require('../models');
 const mlService = require('../services/ml');
 
 const router = express.Router();
+const ACTIVE_MODEL_VERSION = 'gcn-v2-behaviour-category';
 const FEATURES = [
   'content_engagement_rate',
   'discussion_participation',
@@ -372,6 +373,20 @@ router.post('/predict', auth(['student']), asyncHandler(async (req, res) => {
     kind
   });
 
+  if (!ACTIVE_CLASSES.includes(result?.predicted_class)) {
+    const err = new Error(`Unexpected predicted class from ML service: ${result?.predicted_class}`);
+    err.status = 502;
+    throw err;
+  }
+  const hasAllProbs = ACTIVE_CLASSES.every(
+    (cls) => Number.isFinite(Number(result?.probabilities?.[cls]))
+  );
+  if (!hasAllProbs) {
+    const err = new Error('ML service response missing valid active category probabilities');
+    err.status = 502;
+    throw err;
+  }
+
   const graphVersion = edges.length;
   const saved = await Prediction.create({
     communityId,
@@ -379,6 +394,8 @@ router.post('/predict', auth(['student']), asyncHandler(async (req, res) => {
     kind,
     probabilities: result.probabilities,
     predictedClass: result.predicted_class,
+    modelVersion: ACTIVE_MODEL_VERSION,
+    classes: Array.isArray(result.model?.classes) && result.model.classes.length ? result.model.classes : ACTIVE_CLASSES,
     graphVersion,
     graphInfo: {
       nodes: result.graph?.nodes,
@@ -388,7 +405,7 @@ router.post('/predict', auth(['student']), asyncHandler(async (req, res) => {
     }
   });
   res.json({
-    prediction: saved,
+    prediction: { ...saved.toObject(), isLegacy: false },
     model: result.model,
     graph: result.graph,
     limitations: result.limitations
@@ -426,7 +443,15 @@ router.get('/predictions/me', auth(['student']), asyncHandler(async (req, res) =
   if (req.query.communityId && isValidId(req.query.communityId)) {
     filter.communityId = req.query.communityId;
   }
-  res.json(await Prediction.find(filter).sort({ createdAt: 1 }));
+  const items = await Prediction.find(filter).sort({ createdAt: 1 }).lean();
+  res.json(items.map((p) => {
+    const isLegacy = !ACTIVE_CLASSES.includes(p.predictedClass);
+    return {
+      ...p,
+      isLegacy,
+      modelVersion: p.modelVersion || (isLegacy ? 'legacy-gcn-v1' : ACTIVE_MODEL_VERSION)
+    };
+  }));
 }));
 
 router.get('/teacher/stats', auth(['teacher']), asyncHandler(async (req, res) => {

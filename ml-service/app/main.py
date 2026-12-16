@@ -48,6 +48,10 @@ class PredictRequest(BaseModel):
 
 @app.get("/health")
 def health():
+    ckpt = runtime.checkpoint or {}
+    in_dim = int(ckpt.get("input_features", 512))
+    hid_dim = int(ckpt.get("hidden_features", 64))
+    out_dim = len(runtime.class_names) or int(ckpt.get("num_classes", 3))
     return {
         "status": "ok",
         "model_loaded": runtime.model is not None,
@@ -58,7 +62,11 @@ def health():
         "base_edge_count": len(runtime.base_edges),
         "device": str(DEVICE),
         "checkpoint": MODEL_PATH.name,
-        "architecture": "2-layer GCN (512->64->64->3)",
+        "architecture": f"2-layer GCN ({in_dim}->{hid_dim}->{hid_dim}->{out_dim})",
+        "classes": runtime.class_names,
+        "class_to_index": runtime.class_to_index,
+        "target_column": runtime.target_column,
+        "model_metadata": runtime.model_metadata,
     }
 
 
@@ -67,7 +75,13 @@ def reload_model():
     runtime.load()
     if runtime.model is None:
         raise HTTPException(500, runtime.load_error)
-    return {"loaded": True, "base_node_count": len(runtime.base_ids)}
+    return {
+        "loaded": True,
+        "base_node_count": len(runtime.base_ids),
+        "base_edge_count": len(runtime.base_edges),
+        "classes": runtime.class_names,
+        "has_ground_truth_labels": runtime.has_ground_truth_labels,
+    }
 
 
 @app.post("/predict")

@@ -1,0 +1,226 @@
+{
+  "dataset": {
+    "total_nodes": 600,
+    "total_edges": 3117,
+    "train_nodes": 480,
+    "val_nodes": 120,
+    "classes": [
+      "good",
+      "bad",
+      "average"
+    ],
+    "seed": 42
+  },
+  "models": [
+    {
+      "model": "Saved GCN Checkpoint (Full Graph)",
+      "family": "GCN",
+      "uses_graph": true,
+      "parameters": 37187,
+      "train_accuracy": 0.7542,
+      "val_accuracy": 0.7,
+      "val_macro_f1": 0.6763,
+      "val_weighted_f1": 0.699,
+      "val_roc_auc_ovr": 0.8557,
+      "val_confusion_matrix": [
+        [
+          45,
+          0,
+          9
+        ],
+        [
+          1,
+          15,
+          8
+        ],
+        [
+          9,
+          9,
+          24
+        ]
+      ],
+      "inference_latency_ms": 3.975,
+      "notes": "Pre-trained weights evaluated on 600-node graph; matches historical_predictions.csv 600/600."
+    },
+    {
+      "model": "Saved GCN Checkpoint (No Edges Ablation)",
+      "family": "GCN-Ablation",
+      "uses_graph": false,
+      "parameters": 37187,
+      "train_accuracy": 0.6562,
+      "val_accuracy": 0.65,
+      "val_macro_f1": 0.6281,
+      "val_weighted_f1": 0.6389,
+      "val_roc_auc_ovr": 0.8253,
+      "val_confusion_matrix": [
+        [
+          42,
+          1,
+          11
+        ],
+        [
+          2,
+          20,
+          2
+        ],
+        [
+          10,
+          16,
+          16
+        ]
+      ],
+      "inference_latency_ms": 2.385,
+      "notes": "Same pre-trained checkpoint with friendship edges removed (A=I) to isolate graph contribution."
+    },
+    {
+      "model": "TF-IDF + Logistic Regression (Train-fit)",
+      "family": "Linear Baseline",
+      "uses_graph": false,
+      "parameters": 1539,
+      "train_accuracy": 0.7937,
+      "val_accuracy": 0.65,
+      "val_macro_f1": 0.5976,
+      "val_weighted_f1": 0.6414,
+      "val_roc_auc_ovr": 0.8441,
+      "val_confusion_matrix": [
+        [
+          46,
+          0,
+          8
+        ],
+        [
+          1,
+          9,
+          14
+        ],
+        [
+          12,
+          7,
+          23
+        ]
+      ],
+      "inference_latency_ms": 1.512,
+      "notes": "Linear text baseline fit exclusively on the 480 training nodes (no graph edges)."
+    },
+    {
+      "model": "2-Layer MLP (Train-fit, ep=13)",
+      "family": "Neural Baseline",
+      "uses_graph": false,
+      "parameters": 37187,
+      "train_accuracy": 0.7354,
+      "val_accuracy": 0.7167,
+      "val_macro_f1": 0.7036,
+      "val_weighted_f1": 0.7187,
+      "val_roc_auc_ovr": 0.8476,
+      "val_confusion_matrix": [
+        [
+          43,
+          0,
+          11
+        ],
+        [
+          1,
+          17,
+          6
+        ],
+        [
+          7,
+          9,
+          26
+        ]
+      ],
+      "inference_latency_ms": 0.666,
+      "notes": "Feature-only neural baseline (512->64->64->3) fit on 480 training nodes."
+    },
+    {
+      "model": "2-Layer GCN (Retrained, ep=31)",
+      "family": "GCN",
+      "uses_graph": true,
+      "parameters": 37187,
+      "train_accuracy": 0.7667,
+      "val_accuracy": 0.7333,
+      "val_macro_f1": 0.7113,
+      "val_weighted_f1": 0.73,
+      "val_roc_auc_ovr": 0.8559,
+      "val_confusion_matrix": [
+        [
+          47,
+          0,
+          7
+        ],
+        [
+          1,
+          14,
+          9
+        ],
+        [
+          11,
+          4,
+          27
+        ]
+      ],
+      "inference_latency_ms": 1.464,
+      "notes": "Reproducible GCN with early stopping on validation loss and train-only TF-IDF."
+    },
+    {
+      "model": "2-Layer GraphSAGE (Mean, ep=30)",
+      "family": "GraphSAGE",
+      "uses_graph": true,
+      "parameters": 74179,
+      "train_accuracy": 0.8521,
+      "val_accuracy": 0.675,
+      "val_macro_f1": 0.5945,
+      "val_weighted_f1": 0.656,
+      "val_roc_auc_ovr": 0.8387,
+      "val_confusion_matrix": [
+        [
+          47,
+          0,
+          7
+        ],
+        [
+          3,
+          6,
+          15
+        ],
+        [
+          9,
+          5,
+          28
+        ]
+      ],
+      "inference_latency_ms": 3.856,
+      "notes": "Inductive-style self+mean-neighbor aggregation trained on the 480/120 split."
+    },
+    {
+      "model": "2-Layer GAT (Attention, ep=15)",
+      "family": "GAT",
+      "uses_graph": true,
+      "parameters": 37315,
+      "train_accuracy": 0.6917,
+      "val_accuracy": 0.7333,
+      "val_macro_f1": 0.7129,
+      "val_weighted_f1": 0.7325,
+      "val_roc_auc_ovr": 0.8509,
+      "val_confusion_matrix": [
+        [
+          44,
+          0,
+          10
+        ],
+        [
+          2,
+          13,
+          9
+        ],
+        [
+          8,
+          3,
+          31
+        ]
+      ],
+      "inference_latency_ms": 3.942,
+      "notes": "Graph Attention Network weighting neighbor messages via learned attention coefficients."
+    }
+  ]
+}

@@ -102,10 +102,10 @@
             <div class="graph-toolbar">
               <input id="graphSearch" type="search" placeholder="Search node ID...">
               <div class="legend" id="graphLegend">
-                <span><i class="sq sq-good"></i> good</span>
-                <span><i class="sq sq-average"></i> average</span>
-                <span><i class="sq sq-bad"></i> bad</span>
-                <span><i class="sq sq-self"></i> self / community</span>
+                <span><i class="sq sq-catalyst" aria-hidden="true"></i> Catalyst</span>
+                <span><i class="sq sq-collaborator" aria-hidden="true"></i> Collaborator</span>
+                <span><i class="sq sq-observer" aria-hidden="true"></i> Observer</span>
+                <span><i class="sq sq-self" aria-hidden="true"></i> self / community</span>
               </div>
             </div>
             <canvas id="graphCanvas" width="840" height="440"></canvas>
@@ -385,9 +385,9 @@
                   <th>Timestamp</th>
                   <th>Kind</th>
                   <th>Predicted</th>
-                  <th>Good %</th>
-                  <th>Average %</th>
-                  <th>Bad %</th>
+                  <th>Catalyst %</th>
+                  <th>Collaborator %</th>
+                  <th>Observer %</th>
                   <th>Graph Edges</th>
                 </tr>
               </thead>
