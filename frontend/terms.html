@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Terms and Conditions | Edunexus</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <main class="legal-page">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">LEGAL &amp; RESEARCH GOVERNANCE</p>
+        <h1>Terms and Conditions</h1>
+      </div>
+      <a class="btn-link" href="/">Return to Workspace</a>
+    </header>
+
+    <article class="panel legal-body">
+      <p class="muted">Effective date: December 13, 2026</p>
+
+      <h2>1. Permitted Academic Use</h2>
+      <p>Edunexus is provided strictly for educational demonstration, graph machine learning evaluation, and controlled research. Access is restricted to authorized teachers and invited students within an institutional cohort.</p>
+
+      <h2>2. Prohibited Uses</h2>
+      <ul>
+        <li>Outputs produced by the GCN model (<code>good</code>, <code>average</code>, <code>bad</code>) must never be used for academic grading, admissions, disciplinary action, financial aid, or public student ranking.</li>
+        <li>Users must not upload sensitive personal data, government identifiers, or ground-truth personality labels as model input features during community imports.</li>
+        <li>Users must not attempt unauthorized access to another community's roster, connection graph, or setup endpoints.</li>
+      </ul>
+
+      <h2>3. Statistical Association Disclaimer</h2>
+      <p>Model predictions reflect statistical correlations and neighborhood homophily learned from the 600-node reference dataset. A probability shift between baseline and updated predictions does not establish causal social influence or clinical diagnosis.</p>
+
+      <h2>4. Teacher and Operator Responsibilities</h2>
+      <p>Operators deploying this prototype beyond localhost must configure HTTPS with a custom domain, rotate <code>JWT_SECRET</code> and <code>TEACHER_SETUP_KEY</code>, restrict <code>CORS_ORIGINS</code>, and add institutional identity verification before onboarding live student cohorts.</p>
+
+      <h2>5. Limitation of Warranty</h2>
+      <p>This prototype is provided on an "as is" basis without warranties of fitness for a particular production purpose. Validation metrics reported in the benchmark suite apply only to the documented 480/120 reference split.</p>
+    </article>
+
+    <footer>
+      <span>Edunexus Research Portal</span>
+      <span class="footer-links">
+        <a href="/">Workspace</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
+      </span>
+    </footer>
+  </main>
+</body>
+</html>

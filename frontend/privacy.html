@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Privacy Policy | Edunexus</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <main class="legal-page">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">LEGAL &amp; RESEARCH GOVERNANCE</p>
+        <h1>Privacy Policy</h1>
+      </div>
+      <a class="btn-link" href="/">Return to Workspace</a>
+    </header>
+
+    <article class="panel legal-body">
+      <p class="muted">Effective date: December 13, 2026</p>
+
+      <h2>1. Scope and Purpose</h2>
+      <p>Edunexus supports academic research into Graph Neural Networks (specifically a 2-layer Graph Convolutional Network) applied to student digital engagement records and voluntary peer connections. It is a research prototype operated locally or on an institutionally configured host.</p>
+
+      <h2>2. Information Processed</h2>
+      <ul>
+        <li><strong>Teacher accounts:</strong> Name, email address, and bcrypt-hashed password.</li>
+        <li><strong>Imported student rosters:</strong> Student identifier, name, and six structured engagement descriptors (<code>content_engagement_rate</code>, <code>discussion_participation</code>, <code>knowledge_sharing_frequency</code>, <code>content_creation_rate</code>, <code>interaction_diversity</code>, <code>learning_activity</code>).</li>
+        <li><strong>Activated student accounts:</strong> Student identifier, display name, bcrypt-hashed password, community membership, and recorded consent timestamp and version (<code>1.0</code>).</li>
+        <li><strong>Declared connections:</strong> Undirected peer edges voluntarily created or removed by participating students within their community.</li>
+        <li><strong>Inference outputs:</strong> Timestamped baseline and updated class probability vectors persisted to MongoDB for the requesting student.</li>
+      </ul>
+
+      <h2>3. Consent and Voluntary Participation</h2>
+      <p>Student account activation requires explicit affirmative consent (<code>consent: true</code>). Declaring peer connections is optional: students may run isolated baseline inference without adding edges, and may remove any connection involving their account using the interface or <code>DELETE /api/connections</code>.</p>
+
+      <h2>4. Sessions, Cookies, and Tracking</h2>
+      <p>Authentication uses signed JSON Web Tokens (8-hour expiration) stored in browser <code>localStorage</code> under <code>sig_token</code>. The application does not embed third-party analytics, advertising trackers, or external font/script CDNs.</p>
+
+      <h2>5. Security Controls and Prototype Boundaries</h2>
+      <p>Passwords are salted and hashed with bcrypt (cost factor 12), invitation tokens are stored as SHA-256 hashes, and community endpoints verify teacher ownership or student membership. Institutional email OTP verification and automated self-service account erasure are not yet implemented in this prototype; contact your community administrator or teacher for record removal in MongoDB.</p>
+    </article>
+
+    <footer>
+      <span>Edunexus Research Portal</span>
+      <span class="footer-links">
+        <a href="/">Workspace</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
+      </span>
+    </footer>
+  </main>
+</body>
+</html>

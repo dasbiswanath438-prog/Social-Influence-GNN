@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Edunexus | Social Influence GNN Workspace</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/favicon.svg" width="28" height="28" alt="Edunexus mark">
+        <div>
+          <b>EDUNEXUS</b>
+          <small>Social Influence GCN</small>
+        </div>
+      </div>
+
+      <nav aria-label="Workspace Navigation">
+        <a class="active" href="#overview">System Telemetry</a>
+        <a href="#connections">Interactive Demo &amp; Graph</a>
+        <a href="#benchmarks">Model Benchmarks</a>
+        <a href="#auth">Account &amp; Access</a>
+        <a href="#communities">Communities &amp; Invites</a>
+        <a href="#dataset">Roster Import</a>
+        <a href="#analysis">Predictions &amp; XAI</a>
+      </nav>
+
+      <div class="side-note">
+        <div>2-Layer Transductive GCN</div>
+        <small>512 TF-IDF inputs, 64 hidden, 3 classes</small>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">EDUNEXUS: SOCIAL INFLUENCE &amp; BEHAVIOURAL PREDICTION</p>
+          <h1>Edunexus Research Workspace</h1>
+        </div>
+        <div class="session-bar">
+          <span class="user-badge" id="session">Not signed in</span>
+          <button type="button" class="ghost hidden" id="logoutBtn">Sign out</button>
+        </div>
+      </header>
+
+      <section id="overview" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">RUNTIME HEALTH &amp; DATASET TELEMETRY</p>
+            <h2>Environment Status</h2>
+          </div>
+          <button type="button" class="ghost" id="refresh">Refresh status</button>
+        </div>
+
+        <div class="telemetry-strip">
+          <div class="telemetry-cell">
+            <span>MongoDB Store</span>
+            <b id="dbStat">Checking...</b>
+            <small>Communities, edges, logs</small>
+          </div>
+          <div class="telemetry-cell">
+            <span>PyTorch Checkpoint</span>
+            <b id="modelStat">Checking...</b>
+            <small id="modelMeta">2-layer GCN</small>
+          </div>
+          <div class="telemetry-cell">
+            <span>Reference Graph</span>
+            <b id="dataStat">Checking...</b>
+            <small id="dataMeta">Base nodes and edges</small>
+          </div>
+          <div class="telemetry-cell">
+            <span>Active Role Metrics</span>
+            <b id="roleStatValue">Guest Demo</b>
+            <small id="roleStatMeta">Sign in for cohort tools</small>
+          </div>
+        </div>
+
+        <div class="notice" id="statusNotice">Checking backend and ML service health...</div>
+      </section>
+
+      <section id="connections" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">LIVE SOFTWARE DEMO &amp; GRAPH TOPOLOGY</p>
+            <h2>Interactive Network Explorer</h2>
+          </div>
+          <div class="toolbar">
+            <select id="graphSourceSelect" aria-label="Graph data source">
+              <option value="reference">Reference Base Network (120-node BFS sample)</option>
+              <option value="community">Active Community Graph (Authenticated)</option>
+            </select>
+            <button type="button" class="ghost" id="relayoutGraphBtn">Re-layout</button>
+            <button type="button" class="ghost" id="resetZoomBtn">Reset View</button>
+          </div>
+        </div>
+
+        <div class="grid-explorer">
+          <div class="panel graph-panel">
+            <div class="graph-toolbar">
+              <input id="graphSearch" type="search" placeholder="Search node ID...">
+              <div class="legend" id="graphLegend">
+                <span><i class="sq sq-good"></i> good</span>
+                <span><i class="sq sq-average"></i> average</span>
+                <span><i class="sq sq-bad"></i> bad</span>
+                <span><i class="sq sq-self"></i> self / community</span>
+              </div>
+            </div>
+            <canvas id="graphCanvas" width="840" height="440"></canvas>
+            <div id="graphMetaBar" class="graph-meta muted">Loading live reference graph from FastAPI ML service...</div>
+          </div>
+
+          <div class="stack-col">
+            <div class="panel">
+              <h3>Node Inspector</h3>
+              <div id="nodeInspector" class="muted">Click any node in the graph canvas to inspect its degree, class, and neighbors.</div>
+            </div>
+
+            <div class="panel">
+              <h3>Student Connections</h3>
+              <p class="muted">Authenticated students may voluntarily add or remove undirected connections with community peers.</p>
+              <div class="row-inline">
+                <select id="peerSelect">
+                  <option value="">Sign in as student to select peer</option>
+                </select>
+                <button type="button" id="addConnectionBtn">Connect</button>
+              </div>
+              <p id="connMsg" class="status-msg"></p>
+              <div id="connectionList" class="list-stack muted">Sign in and select a community to view declared edges.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="benchmarks" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">SCIENTIFIC EVALUATION (480 TRAIN / 120 VALIDATION)</p>
+            <h2>GNN Architecture Benchmarks &amp; Ablation</h2>
+          </div>
+          <button type="button" class="ghost" id="loadBenchmarksBtn">Refresh Benchmarks</button>
+        </div>
+
+        <div class="panel">
+          <p id="benchmarkMeta" class="muted">Loading benchmark evaluation metrics from the ML service...</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Family</th>
+                  <th>Graph</th>
+                  <th>Params</th>
+                  <th>Train Acc</th>
+                  <th>Val Acc</th>
+                  <th>Macro F1</th>
+                  <th>ROC-AUC</th>
+                  <th>Latency</th>
+                </tr>
+              </thead>
+              <tbody id="benchmarkTableBody">
+                <tr><td colspan="9" class="muted">Loading benchmark metrics...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="confusionBox" class="mt-16 hidden"></div>
+        </div>
+      </section>
+
+      <section id="auth" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">AUTHENTICATION &amp; ONBOARDING</p>
+            <h2>Account Access</h2>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Authentication mode">
+            <button type="button" class="tab active" data-auth-tab="loginPanel">Sign In</button>
+            <button type="button" class="tab" data-auth-tab="activatePanel">Student Activation</button>
+            <button type="button" class="tab" data-auth-tab="setupPanel">Teacher Setup</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div id="loginPanel" class="auth-pane split">
+            <div>
+              <h3>Sign in to workspace</h3>
+              <p class="muted">Teachers sign in with email; students sign in with their Student ID. Sessions expire after 8 hours.</p>
+            </div>
+            <form id="loginForm">
+              <label>Email or Student ID
+                <input name="identifier" required autocomplete="username" placeholder="teacher@example.edu or S1001">
+              </label>
+              <label>Password
+                <input name="password" type="password" required autocomplete="current-password">
+              </label>
+              <button type="submit">Sign in</button>
+              <p id="loginMsg" class="status-msg"></p>
+            </form>
+          </div>
+
+          <div id="activatePanel" class="auth-pane split hidden">
+            <div>
+              <h3>Activate student account</h3>
+              <p class="muted">Requires a teacher-issued invitation token and a Student ID present on that community's imported roster.</p>
+            </div>
+            <form id="activateForm">
+              <label>Invitation Token
+                <input name="token" id="inviteTokenInput" required placeholder="Paste invite token or open /join/<token>">
+              </label>
+              <div class="row-2">
+                <label>Student ID
+                  <input name="studentId" required placeholder="e.g. S1001">
+                </label>
+                <label>Display Name (optional)
+                  <input name="name" placeholder="Defaults to roster name">
+                </label>
+              </div>
+              <label>Password (minimum 10 characters)
+                <input name="password" type="password" minlength="10" required autocomplete="new-password">
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" name="consent" required>
+                <span>I consent to voluntary participation and accept the <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms</a>.</span>
+              </label>
+              <button type="submit">Activate Student Account</button>
+              <p id="activateMsg" class="status-msg"></p>
+            </form>
+          </div>
+
+          <div id="setupPanel" class="auth-pane split hidden">
+            <div>
+              <h3>Initial Teacher Registration</h3>
+              <p class="muted">Protected by <code>TEACHER_SETUP_KEY</code> configured on the server in <code>backend/.env</code>.</p>
+            </div>
+            <form id="setupTeacherForm">
+              <label>Teacher Name
+                <input name="name" required placeholder="Research Lead">
+              </label>
+              <label>Email
+                <input name="email" type="email" required placeholder="teacher@example.edu">
+              </label>
+              <div class="row-2">
+                <label>Password (10+ characters)
+                  <input name="password" type="password" minlength="10" required autocomplete="new-password">
+                </label>
+                <label>Setup Key (x-setup-key)
+                  <input name="setupKey" type="password" required>
+                </label>
+              </div>
+              <button type="submit">Create Teacher Account</button>
+              <p id="setupMsg" class="status-msg"></p>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section id="communities" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">COMMUNITY MANAGEMENT</p>
+            <h2>Communities, Rosters &amp; Invitations</h2>
+          </div>
+          <label class="inline-select">
+            <span>Active Community</span>
+            <select id="activeCommunitySelect">
+              <option value="">Sign in to load communities</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <h3>Create Community (Teacher)</h3>
+            <form id="communityForm">
+              <label>Community Name
+                <input name="name" required placeholder="e.g. MCA Cohort 2026">
+              </label>
+              <label>Department
+                <input name="department" placeholder="Computer Applications">
+              </label>
+              <button type="submit">Create Community</button>
+              <p id="communityMsg" class="status-msg"></p>
+            </form>
+            <div class="subblock">
+              <h4>Your Communities</h4>
+              <div id="communityList" class="list-stack muted">Sign in to view communities.</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>Invitations &amp; Roster Preview</h3>
+            <div class="row-inline">
+              <label>Expires in (days)
+                <input id="inviteDays" type="number" min="1" max="30" value="7">
+              </label>
+              <button type="button" id="createInviteBtn">Generate Invite Link</button>
+            </div>
+            <div id="inviteResult" class="notice hidden"></div>
+            <div class="subblock">
+              <h4>Recent Invitations</h4>
+              <div id="inviteList" class="list-stack muted">Select a community as teacher to view invitations.</div>
+            </div>
+            <div class="subblock">
+              <h4>Community Roster (<span id="rosterCount">0</span>)</h4>
+              <div id="rosterList" class="pill-grid muted">Select a community to view members.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="dataset" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">DATA INGESTION (TEACHER)</p>
+            <h2>Import Student Feature Roster</h2>
+          </div>
+          <button type="button" class="ghost" id="downloadSampleCsv">Download Sample CSV</button>
+        </div>
+
+        <div class="panel split">
+          <div>
+            <p class="muted">Required CSV columns: <code>student_id</code> (or <code>user_id</code>), <code>name</code>, and the six engagement fields used by the trained TF-IDF + GCN pipeline:</p>
+            <ul class="compact-list muted">
+              <li><code>content_engagement_rate</code></li>
+              <li><code>discussion_participation</code></li>
+              <li><code>knowledge_sharing_frequency</code></li>
+              <li><code>content_creation_rate</code></li>
+              <li><code>interaction_diversity</code></li>
+              <li><code>learning_activity</code></li>
+            </ul>
+          </div>
+          <div>
+            <form id="importForm">
+              <label>Target Community
+                <select id="importCommunity"></select>
+              </label>
+              <label>CSV File
+                <input id="csvFile" type="file" accept=".csv">
+              </label>
+              <button type="submit">Validate &amp; Import Roster</button>
+              <p id="uploadMsg" class="status-msg"></p>
+            </form>
+            <div id="uploadRejected" class="hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="analysis" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">TRANSDUCTIVE GCN INFERENCE &amp; EXPLAINABILITY</p>
+            <h2>Prediction Analysis</h2>
+          </div>
+          <div class="toolbar">
+            <button type="button" id="runBaselineBtn" class="ghost">Run Baseline (Isolated)</button>
+            <button type="button" id="runUpdatedBtn">Run Updated (With Graph)</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <h3>Baseline vs. Updated Comparison</h3>
+            <p class="muted">Baseline evaluates your 6 engagement features with self-loop only. Updated includes your community's declared friendship edges in the transductive graph.</p>
+            <div id="predictionComparison" class="muted">Sign in as a student and run Baseline / Updated predictions to compare outputs.</div>
+            <p id="predictMsg" class="status-msg"></p>
+          </div>
+
+          <div class="panel">
+            <div class="section-head-tight">
+              <h3>Feature &amp; Neighborhood Explainability</h3>
+              <button type="button" class="ghost" id="explainBtn">Explain Latest</button>
+            </div>
+            <div id="explainPanel" class="muted">Run an explanation to inspect Gradient x Input TF-IDF term attributions and neighbor influence shifts.</div>
+          </div>
+        </div>
+
+        <div class="panel mt-16">
+          <h3>Your Prediction History</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Kind</th>
+                  <th>Predicted</th>
+                  <th>Good %</th>
+                  <th>Average %</th>
+                  <th>Bad %</th>
+                  <th>Graph Edges</th>
+                </tr>
+              </thead>
+              <tbody id="predictionHistoryBody">
+                <tr><td colspan="7" class="muted">No prediction runs recorded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>Edunexus Research Portal: statistical associations only, not for grading or ranking.</span>
+        <span class="footer-links">
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms &amp; Conditions</a>
+        </span>
+      </footer>
+    </main>
+  </div>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>

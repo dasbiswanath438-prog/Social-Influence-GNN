@@ -1,0 +1,8 @@
+Verified Edunexus repository and runtime status:
+- Checkpoint ml-service/models/social_influence_gcn_model.pth loads in PyTorch and reproduces historical_predictions.csv 600/600 (75.42% training, 70.00% validation).
+- Reference datasets present in ml-service/data/: base_students.csv (600 rows), friendship_edges.csv (3,117 undirected edges), historical_predictions.csv (600 rows).
+- Comparative benchmarks executed across 7 models (Saved GCN, No-Edges Ablation, Logistic Regression, 2-Layer MLP, Retrained GCN, GraphSAGE, GAT) and cached in ml-service/models/benchmark_results.json.
+- Verified suites:
+  - backend/tests/api.test.js (Node integration test against MongoDB): passed.
+  - ml-service/tests/test_gnn.py (GNN tensor, adjacency, reproducibility, community propagation, explainability): 6/6 passed.
+  - End-to-end live HTTP check (Express :5000 + FastAPI :8000 + MongoDB :27017): passed.
