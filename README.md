@@ -22,7 +22,7 @@ Edunexus is a full-stack research application integrating a **Node/Express + Mon
   - **Reference Dataset (`ml-service/data/`)**:
     - `base_students.csv`: 600 students (`USR10001` to `USR10600`), 6 engagement columns, `behaviour_category` target column (`Collaborator`: 303, `Catalyst`: 186, `Observer`: 111), 0 missing values. Previous dataset backed up in `ml-service/data/backup/`.
     - `friendship_edges.csv`: 3,117 undirected edges across all 600 nodes (`1` connected component, `0` self-loops, `56.43%` `behaviour_category` edge homophily, `0.1488` class assortativity).
-    - `historical_predictions.csv`: legacy evaluation archive (`480` training / `120` validation) from the prior `good`/`bad`/`average` checkpoint, retained for historical reference only.
+    - `historical_predictions.csv`: 500 batch predictions (`USR10601` to `USR11100`, matching `Dataset/digital_engagement_dataset_new_users.csv`) with columns `catalyst_probability`, `collaborator_probability`, `observer_probability`, `predicted_category` (`Catalyst`: 206, `Collaborator`: 194, `Observer`: 100). Legacy `good`/`bad`/`average` files are backed up in `ml-service/data/backup/`.
 
 ---
 

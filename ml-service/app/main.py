@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.benchmarks import run_benchmarks
-from app.graph_engine import BASE_DATA, EDGE_DATA, DEVICE, MODEL_PATH, GraphRuntime
+from app.graph_engine import BASE_DATA, EDGE_DATA, DEVICE, HIST_DATA, MODEL_PATH, GraphRuntime
 
 runtime = GraphRuntime()
 
@@ -58,8 +58,11 @@ def health():
         "load_error": runtime.load_error,
         "base_dataset_present": BASE_DATA.exists(),
         "base_edges_present": EDGE_DATA.exists(),
+        "historical_predictions_present": HIST_DATA.exists(),
         "base_node_count": len(runtime.base_ids),
         "base_edge_count": len(runtime.base_edges),
+        "historical_prediction_count": runtime.hist_count,
+        "historical_prediction_distribution": runtime.hist_class_distribution,
         "device": str(DEVICE),
         "checkpoint": MODEL_PATH.name,
         "architecture": f"2-layer GCN ({in_dim}->{hid_dim}->{hid_dim}->{out_dim})",
@@ -79,6 +82,7 @@ def reload_model():
         "loaded": True,
         "base_node_count": len(runtime.base_ids),
         "base_edge_count": len(runtime.base_edges),
+        "historical_prediction_count": runtime.hist_count,
         "classes": runtime.class_names,
         "has_ground_truth_labels": runtime.has_ground_truth_labels,
     }

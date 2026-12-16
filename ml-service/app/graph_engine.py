@@ -27,6 +27,7 @@ FEATURES = [
     "interaction_diversity",
     "learning_activity",
 ]
+CLASS_NAMES = ["Catalyst", "Collaborator", "Observer"]
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
@@ -75,6 +76,9 @@ class GraphRuntime:
         self.base_x: np.ndarray | None = None
         self.base_edges: list[dict[str, str]] = []
         self.base_df: pd.DataFrame | None = None
+        self.hist_df: pd.DataFrame | None = None
+        self.hist_count: int = 0
+        self.hist_class_distribution: dict[str, int] = {}
 
     def load(self) -> None:
         try:
@@ -204,6 +208,28 @@ class GraphRuntime:
             self.base_predicted_labels = [self.class_names[int(np.argmax(p))] for p in probs]
         else:
             self.base_predicted_labels = []
+
+        self._load_historical_predictions()
+
+    def _load_historical_predictions(self) -> None:
+        if not HIST_DATA.exists():
+            self.hist_df = None
+            self.hist_count = 0
+            self.hist_class_distribution = {}
+            return
+        hdf = pd.read_csv(HIST_DATA)
+        self.hist_df = hdf
+        self.hist_count = int(len(hdf))
+        pred_col = (
+            "predicted_category"
+            if "predicted_category" in hdf.columns
+            else ("predicted_class" if "predicted_class" in hdf.columns else None)
+        )
+        if pred_col:
+            counts = hdf[pred_col].astype(str).value_counts().to_dict()
+            self.hist_class_distribution = {str(k): int(v) for k, v in counts.items()}
+        else:
+            self.hist_class_distribution = {}
 
     def _build_transductive_inputs(
         self,

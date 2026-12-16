@@ -5,5 +5,6 @@ the six engagement feature columns:
   content_creation_rate, interaction_diversity, learning_activity
 and the target column behaviour_category (Catalyst, Collaborator, Observer).
 The supplied friendship_edges.csv is the 3,117-edge undirected reference graph across all 600 base nodes.
-Legacy base_students_legacy_good_bad_average.csv is backed up under ml-service/data/backup/, and
-historical_predictions.csv is retained strictly as an archive from the prior good/bad/average checkpoint.
+The updated historical_predictions.csv contains 500 predictions for USR10601-USR11100 (Catalyst/Collaborator/Observer).
+Legacy base_students_legacy_good_bad_average.csv and historical_predictions_legacy_good_bad_average.csv
+are backed up under ml-service/data/backup/.
