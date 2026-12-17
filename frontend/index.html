@@ -29,8 +29,8 @@
       </nav>
 
       <div class="side-note">
-        <div>2-Layer Transductive GCN</div>
-        <small>512 TF-IDF inputs, 64 hidden, 3 classes</small>
+        <div id="sideArchTitle">Inductive 2-Hop Residual GCN</div>
+        <small id="sideArchMeta">287 hybrid inputs, 48 hidden, 3 classes</small>
       </div>
     </aside>
 
@@ -64,7 +64,7 @@
           <div class="telemetry-cell">
             <span>PyTorch Checkpoint</span>
             <b id="modelStat">Checking...</b>
-            <small id="modelMeta">2-layer GCN</small>
+            <small id="modelMeta">InductiveTwoHopGCN (287-&gt;48-&gt;48-&gt;3)</small>
           </div>
           <div class="telemetry-cell">
             <span>Reference Graph</span>
@@ -79,6 +79,29 @@
         </div>
 
         <div class="notice" id="statusNotice">Checking backend and ML service health...</div>
+
+        <div id="archPipelinePanel" class="arch-flow">
+          <div class="arch-stage">
+            <h4>1. Hybrid Inputs (287)</h4>
+            <b>47 JSON + 240 TF-IDF</b>
+            <small>3 JSON schema blocks + 3 column-wise TF-IDF blocks</small>
+          </div>
+          <div class="arch-stage">
+            <h4>2. Hop 1 Residual Conv</h4>
+            <b>287 &rarr; 48 (GELU)</b>
+            <small>Self + neighbor gated conv, LayerNorm</small>
+          </div>
+          <div class="arch-stage">
+            <h4>3. Hop 2 Residual Skip</h4>
+            <b>48 &rarr; 48 (+ h1, GELU)</b>
+            <small>Gated 2-hop aggregation + residual skip, LayerNorm</small>
+          </div>
+          <div class="arch-stage">
+            <h4>4. Output Head</h4>
+            <b>48 &rarr; 3 (Softmax)</b>
+            <small>Catalyst, Collaborator, Observer</small>
+          </div>
+        </div>
       </section>
 
       <section id="connections" class="section">
@@ -137,7 +160,7 @@
       <section id="benchmarks" class="section">
         <div class="section-head">
           <div>
-            <p class="eyebrow">SCIENTIFIC EVALUATION (480 TRAIN / 120 VALIDATION)</p>
+            <p class="eyebrow">SCIENTIFIC EVALUATION &amp; DISJOINT INDUCTIVE VALIDATION</p>
             <h2>GNN Architecture Benchmarks &amp; Ablation</h2>
           </div>
           <button type="button" class="ghost" id="loadBenchmarksBtn">Refresh Benchmarks</button>
@@ -166,6 +189,7 @@
             </table>
           </div>
           <div id="confusionBox" class="mt-16 hidden"></div>
+          <div id="historicalValidationBox" class="subblock hidden"></div>
         </div>
       </section>
 
@@ -321,7 +345,7 @@
 
         <div class="panel split">
           <div>
-            <p class="muted">Required CSV columns: <code>student_id</code> (or <code>user_id</code>), <code>name</code>, and the six engagement fields used by the trained TF-IDF + GCN pipeline:</p>
+            <p class="muted">Required CSV columns: <code>student_id</code> (or <code>user_id</code>), <code>name</code>, and the six engagement fields used by the Hybrid JSON + Column-wise TF-IDF + InductiveTwoHopGCN pipeline:</p>
             <ul class="compact-list muted">
               <li><code>content_engagement_rate</code></li>
               <li><code>discussion_participation</code></li>
@@ -350,7 +374,7 @@
       <section id="analysis" class="section">
         <div class="section-head">
           <div>
-            <p class="eyebrow">TRANSDUCTIVE GCN INFERENCE &amp; EXPLAINABILITY</p>
+            <p class="eyebrow">INDUCTIVE 2-HOP RESIDUAL GCN INFERENCE &amp; EXPLAINABILITY</p>
             <h2>Prediction Analysis</h2>
           </div>
           <div class="toolbar">
@@ -372,7 +396,7 @@
               <h3>Feature &amp; Neighborhood Explainability</h3>
               <button type="button" class="ghost" id="explainBtn">Explain Latest</button>
             </div>
-            <div id="explainPanel" class="muted">Run an explanation to inspect Gradient x Input TF-IDF term attributions and neighbor influence shifts.</div>
+            <div id="explainPanel" class="muted">Run an explanation to inspect 6-feature masking sensitivity, Gradient x Input hybrid feature attributions, learned hop gates, and neighbor influence shifts.</div>
           </div>
         </div>
 

@@ -1,10 +1,7 @@
 Verified Edunexus repository and runtime status:
-- Active checkpoint ml-service/models/social_influence_gcn_model.pth (best_epoch=196, classes: ['Catalyst', 'Collaborator', 'Observer'], class_to_index: {'Catalyst': 0, 'Collaborator': 1, 'Observer': 2}, target_column: 'behaviour_category') loads strictly in PyTorch (512 -> 64 -> 64 -> 3, 37,187 parameters).
-- Active base dataset ml-service/data/base_students.csv (600 rows, 10 columns, 0 missing values, behaviour_category: Collaborator=303, Catalyst=186, Observer=111) and friendship_edges.csv (3,117 undirected edges, 0 missing refs, 0 self-loops) are verified compatible.
-- Updated historical_predictions.csv (500 rows, USR10601-USR11100, Catalyst=206, Collaborator=194, Observer=100) loads cleanly alongside the base runtime.
-- Previous checkpoint, legacy base_students.csv, legacy historical_predictions.csv, and legacy benchmark cache are backed up in ml-service/models/backup/ and ml-service/data/backup/.
-- Comparative benchmarks executed across all 7 models on the stratified 480/120 split (seed=42) and cached in ml-service/models/benchmark_results.json.
-- Verified suites:
-  - ml-service/tests/test_gnn.py: updated and passing for the new base_students.csv, historical_predictions.csv, and Catalyst / Collaborator / Observer checkpoint.
-  - backend/tests/api.test.js: updated for Catalyst / Collaborator / Observer and legacy prediction compatibility (requires local MongoDB on 127.0.0.1:27017).
-  - Live HTTP Express + FastAPI integration test and frontend JS syntax checks: passed.
+- Active checkpoint ml-service/models/social_influence_gcn_model.pth: InductiveTwoHopGCN (287 -> 48 -> 48 -> 3, 32,693 parameters, ResidualGraphConv + LayerNorm + GELU + residual skip, best_epoch=60, train_accuracy=0.9683, val_accuracy=0.9200, val_macro_f1=0.9191) predicting ['Catalyst', 'Collaborator', 'Observer'].
+- Hybrid preprocessing: 47 parsed JSON features (content_engagement_rate=17, interaction_diversity=19, learning_activity=11) + 240 column-wise TF-IDF features (80 x 3 text columns) = 287 dimensions.
+- Active base dataset ml-service/data/base_students.csv: 600 rows (USR10001-USR10600, Observer=228, Catalyst=189, Collaborator=183), friendship_edges.csv: 2,802 undirected edges (source/target).
+- Disjoint inductive validation archive ml-service/data/historical_predictions.csv: 300 unseen users (USR20001-USR20300, 92.00% accuracy, 276/300 correct).
+- Comparative benchmarks cached in ml-service/models/benchmark_results.json (8 rows).
+- Legacy good/bad/average artifacts backed up in ml-service/models/backup/ and ml-service/data/backup/.

@@ -10,7 +10,7 @@ const { ACTIVE_CLASSES, User, Community, Invite, Connection, Prediction, Student
 const mlService = require('../services/ml');
 
 const router = express.Router();
-const ACTIVE_MODEL_VERSION = 'gcn-v2-behaviour-category';
+const ACTIVE_MODEL_VERSION = 'inductive-2hop-gcn-v3';
 const FEATURES = [
   'content_engagement_rate',
   'discussion_participation',
@@ -373,8 +373,9 @@ router.post('/predict', auth(['student']), asyncHandler(async (req, res) => {
     kind
   });
 
-  if (!ACTIVE_CLASSES.includes(result?.predicted_class)) {
-    const err = new Error(`Unexpected predicted class from ML service: ${result?.predicted_class}`);
+  const predictedClass = result?.predicted_class || result?.predicted_category;
+  if (!ACTIVE_CLASSES.includes(predictedClass)) {
+    const err = new Error(`Unexpected predicted class from ML service: ${predictedClass}`);
     err.status = 502;
     throw err;
   }
@@ -393,8 +394,8 @@ router.post('/predict', auth(['student']), asyncHandler(async (req, res) => {
     studentId,
     kind,
     probabilities: result.probabilities,
-    predictedClass: result.predicted_class,
-    modelVersion: ACTIVE_MODEL_VERSION,
+    predictedClass,
+    modelVersion: result.model?.architecture ? `${ACTIVE_MODEL_VERSION}:${result.model.architecture}` : ACTIVE_MODEL_VERSION,
     classes: Array.isArray(result.model?.classes) && result.model.classes.length ? result.model.classes : ACTIVE_CLASSES,
     graphVersion,
     graphInfo: {
@@ -496,6 +497,15 @@ router.get('/public/benchmarks', asyncHandler(async (_req, res) => {
   res.json(await mlService.getBenchmarks());
 }));
 
+router.get('/public/model-info', asyncHandler(async (_req, res) => {
+  res.json(await mlService.getModelInfo());
+}));
+
+router.get('/public/historical-predictions', asyncHandler(async (req, res) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 300, 1), 1000);
+  res.json(await mlService.getHistoricalPredictions(limit));
+}));
+
 router.get('/ml/graph-summary', auth(), asyncHandler(async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 120, 20), 600);
   res.json(await mlService.getGraphSummary(limit));
@@ -503,6 +513,15 @@ router.get('/ml/graph-summary', auth(), asyncHandler(async (req, res) => {
 
 router.get('/ml/benchmarks', auth(), asyncHandler(async (_req, res) => {
   res.json(await mlService.getBenchmarks());
+}));
+
+router.get('/ml/model-info', auth(), asyncHandler(async (_req, res) => {
+  res.json(await mlService.getModelInfo());
+}));
+
+router.get('/ml/historical-predictions', auth(), asyncHandler(async (req, res) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 300, 1), 1000);
+  res.json(await mlService.getHistoricalPredictions(limit));
 }));
 
 module.exports = router;

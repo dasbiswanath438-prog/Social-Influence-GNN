@@ -74,15 +74,15 @@
           activeClasses = ml.classes.map(String);
         }
         $('#modelStat').textContent = 'Loaded';
-        $('#modelMeta').textContent = `${ml.architecture || '2-layer GCN'} (${ml.device || 'cpu'}) | ${activeClasses.join(', ')}`;
+        $('#modelMeta').textContent = `${ml.architecture || 'InductiveTwoHopGCN (287->48->48->3)'} (${ml.device || 'cpu'}) | ${activeClasses.join(', ')}`;
       } else {
         $('#modelStat').textContent = ml.reachable ? 'Error' : 'Offline';
         $('#modelMeta').textContent = ml.load_error || ml.error || 'Start uvicorn on port 8000';
       }
       if (ml.base_dataset_present) {
         $('#dataStat').textContent = `${ml.base_node_count || 600} nodes`;
-        $('#dataMeta').textContent = `${ml.base_edge_count || 3117} reference edges`;
-        $('#statusNotice').textContent = 'Backend, MongoDB, and PyTorch GCN inference service are ready.';
+        $('#dataMeta').textContent = `${ml.base_edge_count || 2802} edges | ${ml.historical_prediction_count || 300} disjoint val`;
+        $('#statusNotice').textContent = 'Backend, MongoDB, and PyTorch InductiveTwoHopGCN inference service are ready.';
       } else {
         $('#dataStat').textContent = 'Missing';
         $('#dataMeta').textContent = 'Requires base_students.csv';
@@ -93,6 +93,64 @@
       $('#modelStat').textContent = 'Unavailable';
       $('#dataStat').textContent = 'Unknown';
       $('#statusNotice').textContent = 'Cannot reach Express backend /health endpoint.';
+    }
+  }
+
+  async function loadModelInfo() {
+    const panel = $('#archPipelinePanel');
+    if (!panel) return;
+    try {
+      const info = await api('/public/model-info');
+      const dims = info.layer_dimensions || [287, 48, 48, 3];
+      const fb = info.feature_breakdown || {};
+      const gates = info.learned_gates || {};
+      const m = info.metrics || {};
+      const classes = Array.isArray(info.class_names) && info.class_names.length ? info.class_names : activeClasses;
+      activeClasses = classes.map(String);
+
+      const jsonTotal = fb.json_total ?? 47;
+      const tfidfTotal = fb.tfidf_total ?? 240;
+      const inDim = dims[0] ?? 287;
+      const hidDim = dims[1] ?? 48;
+      const outDim = dims[3] ?? 3;
+
+      if ($('#sideArchTitle')) $('#sideArchTitle').textContent = info.architecture || 'InductiveTwoHopGCN';
+      if ($('#sideArchMeta')) {
+        $('#sideArchMeta').textContent = `${inDim} hybrid (${jsonTotal} JSON + ${tfidfTotal} TF-IDF), ${hidDim} hidden, ${outDim} classes`;
+      }
+
+      const jsonColsText = Object.entries(fb.json || {})
+        .map(([col, v]) => `${col} (${v.total})`)
+        .join(', ');
+      const a1 = gates.hop1_self_alpha != null ? `alpha1=${gates.hop1_self_alpha}` : 'gated';
+      const a2 = gates.hop2_self_alpha != null ? `alpha2=${gates.hop2_self_alpha}` : 'gated';
+      const valAcc = m.val_accuracy != null ? `${(Number(m.val_accuracy) * 100).toFixed(2)}% val` : '';
+      const trainAcc = m.train_accuracy != null ? `${(Number(m.train_accuracy) * 100).toFixed(2)}% train` : '';
+
+      panel.innerHTML = `
+        <div class="arch-stage">
+          <h4>1. Hybrid Inputs (${esc(inDim)})</h4>
+          <b>${esc(jsonTotal)} JSON + ${esc(tfidfTotal)} TF-IDF</b>
+          <small>${esc(jsonColsText || '3 JSON schema blocks + 3 column-wise TF-IDF blocks')}</small>
+        </div>
+        <div class="arch-stage">
+          <h4>2. Hop 1 Residual Conv</h4>
+          <b>${esc(inDim)} &rarr; ${esc(hidDim)} (${esc(info.activation || 'GELU')})</b>
+          <small>Self + neighbor gated conv (${esc(a1)}), ${esc(info.normalization || 'LayerNorm')}</small>
+        </div>
+        <div class="arch-stage">
+          <h4>3. Hop 2 Residual Skip</h4>
+          <b>${esc(hidDim)} &rarr; ${esc(hidDim)} (+ h1, ${esc(info.activation || 'GELU')})</b>
+          <small>2-hop gated aggregation (${esc(a2)}) + skip, ${esc(info.normalization || 'LayerNorm')}</small>
+        </div>
+        <div class="arch-stage">
+          <h4>4. Output (${esc(info.parameters ? info.parameters.toLocaleString() + ' params' : '32,693 params')})</h4>
+          <b>${esc(hidDim)} &rarr; ${esc(outDim)} (Softmax)</b>
+          <small>${esc(classes.join(', '))}${valAcc ? ` | ${esc(trainAcc)} / ${esc(valAcc)}` : ''}</small>
+        </div>
+      `;
+    } catch {
+      // Keep clean default fallback markup when ML service is offline
     }
   }
 
@@ -871,7 +929,16 @@
         method: 'POST',
         body: JSON.stringify({ communityId: activeCommunityId, kind: 'updated' })
       });
-      const termsHtml = (res.top_tfidf_attributions || []).slice(0, 8).map((t) => `
+      const groupsHtml = (res.feature_group_attributions || []).map((g) => `
+        <div class="list-item">
+          <div>
+            <code>${esc(g.feature)}</code>
+            <small class="muted"> (${esc(g.kind)}, ${esc(g.dimensions)} dims)</small>
+          </div>
+          <span class="tag ${g.direction === 'supports' ? 'ok' : 'err'}">${g.mask_sensitivity_pp >= 0 ? '+' : ''}${g.mask_sensitivity_pp} pp</span>
+        </div>
+      `).join('');
+      const termsHtml = (res.top_feature_attributions || res.top_tfidf_attributions || []).slice(0, 8).map((t) => `
         <div class="list-item">
           <code>${esc(t.term)}</code>
           <span class="tag ${t.direction === 'supports' ? 'ok' : 'err'}">${t.direction} (${t.attribution >= 0 ? '+' : ''}${t.attribution})</span>
@@ -885,10 +952,15 @@
         const d = Number(res.graph_shift_delta?.[c] || 0);
         return `${esc(c)}: ${u}% (${d >= 0 ? '+' : ''}${d.toFixed(2)} pp)`;
       }).join(' | ');
+      const gates = res.learned_gates || {};
+      const gateNote = gates.hop1_self_alpha != null
+        ? ` | Hop gates: alpha1=${gates.hop1_self_alpha}, alpha2=${gates.hop2_self_alpha}`
+        : '';
       panel.innerHTML = `
-        <div class="muted">Target category: <span class="tag ${esc(classKey(res.predicted_class))}">${esc(res.predicted_class)}</span> | Direct edges: ${res.graph?.direct_edges || 0}</div>
+        <div class="muted">Target category: <span class="tag ${esc(classKey(res.predicted_class))}">${esc(res.predicted_class)}</span> | Direct edges: ${res.graph?.direct_edges || 0}${esc(gateNote)}</div>
         <div class="muted" style="margin-top:6px;font-size:12px;">${shiftHtml}</div>
-        <div class="subblock"><h4>Top TF-IDF Feature Attributions (for ${esc(res.predicted_class)})</h4><div class="list-stack">${termsHtml}</div></div>
+        ${groupsHtml ? `<div class="subblock"><h4>6-Feature Masking Sensitivity (for ${esc(res.predicted_class)})</h4><div class="list-stack">${groupsHtml}</div></div>` : ''}
+        <div class="subblock"><h4>Top Hybrid Feature Attributions (Gradient x Input)</h4><div class="list-stack">${termsHtml}</div></div>
         <div class="subblock"><h4>Connected Peers</h4><div class="pill-grid">${nbrsHtml}</div></div>
       `;
     } catch (err) {
@@ -896,21 +968,82 @@
     }
   });
 
-  // ---- GNN Benchmarks ----
+  // ---- GNN Benchmarks & Disjoint Historical Validation ----
   function renderConfusionMatrix(modelEntry, classes) {
     const box = $('#confusionBox');
     box.classList.remove('hidden');
     const cm = modelEntry.val_confusion_matrix || [];
+    const totalN = cm.reduce((acc, row) => acc + row.reduce((s, v) => s + Number(v || 0), 0), 0);
     const cells = ['<div class="cm-cell cm-head">True / Pred</div>', ...classes.map((c) => `<div class="cm-cell cm-head">${esc(c)}</div>`)];
     cm.forEach((row, i) => {
       cells.push(`<div class="cm-cell cm-head">${esc(classes[i])}</div>`);
       row.forEach((val) => cells.push(`<div class="cm-cell">${val}</div>`));
     });
     box.innerHTML = `
-      <h4>${esc(modelEntry.model)}: Validation Confusion Matrix (n=120)</h4>
+      <h4>${esc(modelEntry.model)}: Validation Confusion Matrix (n=${totalN})</h4>
       <p class="muted">${esc(modelEntry.notes || '')}</p>
       <div class="cm-grid">${cells.join('')}</div>
     `;
+  }
+
+  async function renderHistoricalValidation(summaryOverride = null) {
+    const box = $('#historicalValidationBox');
+    if (!box) return;
+    try {
+      const res = await api('/public/historical-predictions?limit=8');
+      const s = res.summary || summaryOverride;
+      const recs = res.records || [];
+      if (!s || !s.present) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      const perClassHtml = (s.per_class || []).map((pc) => `
+        <span class="tag ${esc(classKey(pc.category))}">${esc(pc.category)}: P=${(pc.precision * 100).toFixed(1)}% R=${(pc.recall * 100).toFixed(1)}% F1=${pc.f1.toFixed(3)} (n=${pc.support})</span>
+      `).join('');
+      const rowsHtml = recs.map((r) => `
+        <tr>
+          <td><code>${esc(r.user_id)}</code></td>
+          <td>${esc(r.name)}</td>
+          <td><span class="tag ${esc(classKey(r.predicted_category))}">${esc(r.predicted_category)}</span></td>
+          <td><span class="tag ${esc(classKey(r.actual_category))}">${esc(r.actual_category)}</span></td>
+          <td>${Number(r.catalyst_probability || 0).toFixed(2)}%</td>
+          <td>${Number(r.collaborator_probability || 0).toFixed(2)}%</td>
+          <td>${Number(r.observer_probability || 0).toFixed(2)}%</td>
+          <td><span class="tag ${r.is_correct ? 'ok' : 'err'}">${r.is_correct ? 'Correct' : 'Miss'}</span></td>
+        </tr>
+      `).join('');
+      box.innerHTML = `
+        <h4>Disjoint Inductive Validation Archive (historical_predictions.csv, ${esc(s.id_range?.min || 'USR20001')}–${esc(s.id_range?.max || 'USR20300')})</h4>
+        <p class="muted">
+          ${s.total_records} unseen validation users (disjoint from the 600-node base training graph: overlap=${s.base_id_overlap_count ?? 0}).
+          Accuracy: <b>${s.accuracy != null ? (s.accuracy * 100).toFixed(2) + '%' : 'n/a'}</b> (${s.correct_count ?? 0}/${s.total_records}) |
+          Macro F1: <b>${s.macro_f1 != null ? s.macro_f1.toFixed(4) : 'n/a'}</b>
+        </p>
+        <div class="pill-grid">${perClassHtml}</div>
+        ${rowsHtml ? `
+          <div class="table-wrap mt-16">
+            <table>
+              <thead>
+                <tr>
+                  <th>User ID</th>
+                  <th>Name</th>
+                  <th>Predicted</th>
+                  <th>Actual</th>
+                  <th>Catalyst</th>
+                  <th>Collaborator</th>
+                  <th>Observer</th>
+                  <th>Match</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        ` : ''}
+      `;
+    } catch {
+      box.classList.add('hidden');
+    }
   }
 
   async function loadBenchmarks() {
@@ -948,7 +1081,7 @@
       }
 
       $('#benchmarkMeta').textContent =
-        `Dataset: ${data.dataset.total_nodes} nodes, ${data.dataset.total_edges} edges (${data.dataset.train_nodes} train / ${data.dataset.val_nodes} validation, seed=${data.dataset.seed}). Classes: ${data.dataset.classes.join(', ')}. Click a row to inspect its confusion matrix.`;
+        `Base Graph: ${data.dataset.total_nodes} nodes, ${data.dataset.total_edges} edges (${data.dataset.train_nodes} train / ${data.dataset.val_nodes} base val, seed=${data.dataset.seed}) + ${data.dataset.disjoint_val_nodes || 300} disjoint inductive val users. Classes: ${data.dataset.classes.join(', ')}. Click a row to inspect its confusion matrix.`;
       body.innerHTML = data.models.map((m, idx) => `
         <tr class="clickable" data-midx="${idx}">
           <td><b>${esc(m.model)}</b></td>
@@ -972,15 +1105,17 @@
       if (data.models.length) {
         renderConfusionMatrix(data.models[0], data.dataset.classes);
       }
+      await renderHistoricalValidation(data.historical_validation || null);
     } catch (err) {
       body.innerHTML = `<tr><td colspan="9" class="muted">${esc(err.message)}</td></tr>`;
     }
   }
 
   $('#loadBenchmarksBtn').addEventListener('click', loadBenchmarks);
-  $('#refresh').addEventListener('click', loadHealth);
+  $('#refresh').addEventListener('click', () => { loadHealth(); loadModelInfo(); });
 
   loadHealth();
+  loadModelInfo();
   loadActiveGraph();
   loadBenchmarks();
   refreshSession();

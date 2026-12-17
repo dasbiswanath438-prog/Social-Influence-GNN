@@ -32,12 +32,16 @@
 
 ### ML Research Proxies
 - `GET /api/ml/health`: Proxies ML service `/health`.
+- `GET /api/public/model-info` / `GET /api/ml/model-info`: Returns active `InductiveTwoHopGCN` layer dimensions (`[287, 48, 48, 3]`), hybrid feature breakdown, learned hop gates, class mapping, and checkpoint metrics.
+- `GET /api/public/historical-predictions` / `GET /api/ml/historical-predictions`: Returns disjoint validation summary (`USR20001`–`USR20300`) and records from `historical_predictions.csv`.
 - `GET /api/ml/graph-summary?limit=120` *(Auth)*: Returns base network topology metrics and a connected BFS subgraph sample.
-- `GET /api/ml/benchmarks` *(Auth)*: Returns comparative 7-model evaluation results.
-- `POST /api/ml/explain` *(Student)*: `{communityId, kind}` -> returns Gradient × Input TF-IDF term attributions and neighbor predictions.
+- `GET /api/ml/benchmarks` *(Auth)*: Returns comparative evaluation results.
+- `POST /api/ml/explain` *(Student)*: `{communityId, kind}` -> returns 6-feature masking sensitivity, Gradient × Input hybrid feature attributions, learned gates, and neighbor predictions.
 
 ## FastAPI ML Service (`http://127.0.0.1:8000`)
 - `GET /health`
+- `GET /model-info`
+- `GET /historical-predictions?limit=300`
 - `POST /reload`
 - `POST /predict` (`{student, community_students, edges, kind}`)
 - `POST /explain` (`{student, community_students, edges, kind}`)

@@ -3,6 +3,50 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
+class ResidualGraphConv(nn.Module):
+    """Inductive residual gated graph convolution: H' = alpha * self(X) + (1 - alpha) * (A_hat * neigh(X))."""
+
+    def __init__(self, in_features: int, out_features: int):
+        super().__init__()
+        self.self_linear = nn.Linear(in_features, out_features)
+        self.neigh_linear = nn.Linear(in_features, out_features)
+        self.gate_logit = nn.Parameter(torch.zeros(()))
+
+    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
+        alpha = torch.sigmoid(self.gate_logit)
+        return alpha * self.self_linear(x) + (1.0 - alpha) * torch.matmul(adj, self.neigh_linear(x))
+
+
+class InductiveTwoHopGCN(nn.Module):
+    """2-Hop Inductive Residual Gated GCN matching the updated checkpoint state_dict."""
+
+    def __init__(
+        self,
+        input_features: int,
+        hidden_features: int,
+        num_classes: int,
+        dropout: float = 0.4,
+        input_dropout: float = 0.15,
+    ):
+        super().__init__()
+        self.input_dropout = nn.Dropout(input_dropout)
+        self.gcn1 = ResidualGraphConv(input_features, hidden_features)
+        self.norm1 = nn.LayerNorm(hidden_features)
+        self.gcn2 = ResidualGraphConv(hidden_features, hidden_features)
+        self.norm2 = nn.LayerNorm(hidden_features)
+        self.output_layer = nn.Linear(hidden_features, num_classes)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward_logits(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
+        h0 = self.input_dropout(x)
+        h1 = self.dropout(F.gelu(self.norm1(self.gcn1(h0, adj))))
+        h2 = self.dropout(F.gelu(self.norm2(self.gcn2(h1, adj) + h1)))
+        return self.output_layer(h2)
+
+    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
+        return torch.softmax(self.forward_logits(x, adj), dim=1)
+
+
 class GraphConvolution(nn.Module):
     """Single Kipf & Welling graph convolution layer: H' = A_hat * (X * W + b)."""
 
@@ -15,7 +59,7 @@ class GraphConvolution(nn.Module):
 
 
 class GCN(nn.Module):
-    """Original 2-layer GCN matching the pre-trained checkpoint state_dict."""
+    """2-layer vanilla GCN used for comparative benchmarking."""
 
     def __init__(self, input_features: int, hidden_features: int, num_classes: int, dropout: float = 0.3):
         super().__init__()

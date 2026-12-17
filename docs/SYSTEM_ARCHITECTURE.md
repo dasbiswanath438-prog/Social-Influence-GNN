@@ -7,10 +7,10 @@
 - `backend/src/models/index.js`: Mongoose schemas and indexes (`User`, `Community`, `Invite`, `Connection`, `Prediction`, `StudentRecord`).
 - `backend/src/routes/api.js`: REST API endpoints for auth, communities, CSV import, invitations, connections, predictions, explainability, and ML proxies.
 - `backend/src/services/ml.js`: HTTP client calling the Python FastAPI service with abort timeout and structured error translation.
-- `ml-service/app/main.py`: FastAPI service (`/health`, `/reload`, `/predict`, `/explain`, `/graph/summary`, `/benchmarks`).
-- `ml-service/app/models.py`: PyTorch modules (`GraphConvolution`, `GCN`, `MLPBaseline`, `GraphSAGELayer`, `GraphSAGE`, `GATLayer`, `GAT`).
-- `ml-service/app/graph_engine.py`: Cached `GraphRuntime`, TF-IDF vectorization, symmetric normalized adjacency, transductive community-graph inference, Gradient × Input explainability, and NetworkX graph summary.
-- `ml-service/app/benchmarks.py`: Reproducible evaluation harness on the 480/120 split.
+- `ml-service/app/main.py`: FastAPI service (`/health`, `/model-info`, `/historical-predictions`, `/reload`, `/predict`, `/explain`, `/graph/summary`, `/benchmarks`).
+- `ml-service/app/models.py`: PyTorch modules (`ResidualGraphConv`, `InductiveTwoHopGCN`, `GraphConvolution`, `GCN`, `MLPBaseline`, `GraphSAGELayer`, `GraphSAGE`, `GATLayer`, `GAT`).
+- `ml-service/app/graph_engine.py`: Cached `GraphRuntime`, `HybridFeaturePreprocessor` (47 JSON + 240 column-wise TF-IDF = 287 dims), edge-column auto-detection, symmetric normalized adjacency, 6-feature masking + Gradient × Input explainability, NetworkX graph summary, and disjoint historical validation summary.
+- `ml-service/app/benchmarks.py`: Reproducible 8-row evaluation harness across the 600-node base graph and 300-node disjoint validation archive.
 
 ## 2. System Architecture Diagram
 
@@ -18,9 +18,9 @@
 flowchart LR
     UI["Frontend UI (Vanilla JS + Canvas)<br/>http://localhost:5000"] -->|"REST JSON + Bearer JWT"| API["Express API<br/>backend/src/server.js"]
     API -->|"Mongoose ODM"| DB[("MongoDB 8.0<br/>127.0.0.1:27017")]
-    API -->|"HTTP JSON (15s timeout)<br/>/predict, /explain, /benchmarks"| ML["FastAPI ML Service<br/>127.0.0.1:8000"]
-    ML -->|"Startup Cache"| Data["base_students.csv (600)<br/>friendship_edges.csv (3,117)<br/>historical_predictions.csv"]
-    ML -->|"PyTorch Eval"| Model["social_influence_gcn_model.pth<br/>GCN (512->64->64->3)"]
+    API -->|"HTTP JSON (15s timeout)<br/>/predict, /explain, /model-info, /benchmarks"| ML["FastAPI ML Service<br/>127.0.0.1:8000"]
+    ML -->|"Startup Cache"| Data["base_students.csv (600)<br/>friendship_edges.csv (2,802)<br/>historical_predictions.csv (300 disjoint val)"]
+    ML -->|"PyTorch Eval"| Model["social_influence_gcn_model.pth<br/>InductiveTwoHopGCN (287->48->48->3)"]
 ```
 
 ## 3. Transductive Prediction Data Flow

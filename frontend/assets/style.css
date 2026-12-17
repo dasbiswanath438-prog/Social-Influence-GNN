@@ -308,6 +308,29 @@ tr.clickable:hover { background: var(--panel2); cursor: pointer; }
 .cm-head { color: var(--muted); background: transparent; border-color: transparent; }
 
 .mt-16 { margin-top: 16px; }
+.arch-flow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+.arch-stage {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 12px 14px;
+}
+.arch-stage b {
+  display: block;
+  font-family: var(--mono);
+  font-size: 13px;
+  margin: 3px 0;
+}
+.arch-stage small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
 .compact-list { margin: 8px 0 0 18px; padding: 0; font-family: var(--mono); font-size: 12px; }
 code { color: var(--accent); font-family: var(--mono); font-size: 12px; }
 
@@ -335,6 +358,7 @@ footer {
   nav a { white-space: nowrap; }
   .side-note { display: none; }
   .telemetry-strip { grid-template-columns: 1fr 1fr; }
+  .arch-flow { grid-template-columns: 1fr 1fr; }
   .telemetry-cell { border-bottom: 1px solid var(--line); }
   .split, .grid-2, .grid-explorer, .row-2 { grid-template-columns: 1fr; }
   main { padding: 20px 14px; }

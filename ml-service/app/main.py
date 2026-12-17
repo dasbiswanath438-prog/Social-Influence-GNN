@@ -49,9 +49,10 @@ class PredictRequest(BaseModel):
 @app.get("/health")
 def health():
     ckpt = runtime.checkpoint or {}
-    in_dim = int(ckpt.get("input_features", 512))
-    hid_dim = int(ckpt.get("hidden_features", 64))
+    in_dim = int(ckpt.get("input_features", 287))
+    hid_dim = int(ckpt.get("hidden_features", 48))
     out_dim = len(runtime.class_names) or int(ckpt.get("num_classes", 3))
+    arch = str(ckpt.get("architecture", "InductiveTwoHopGCN"))
     return {
         "status": "ok",
         "model_loaded": runtime.model is not None,
@@ -65,12 +66,27 @@ def health():
         "historical_prediction_distribution": runtime.hist_class_distribution,
         "device": str(DEVICE),
         "checkpoint": MODEL_PATH.name,
-        "architecture": f"2-layer GCN ({in_dim}->{hid_dim}->{hid_dim}->{out_dim})",
+        "architecture": f"{arch} ({in_dim}->{hid_dim}->{hid_dim}->{out_dim})",
+        "layer_dimensions": [in_dim, hid_dim, hid_dim, out_dim],
         "classes": runtime.class_names,
         "class_to_index": runtime.class_to_index,
         "target_column": runtime.target_column,
         "model_metadata": runtime.model_metadata,
     }
+
+
+@app.get("/model-info")
+def model_info():
+    if runtime.model is None:
+        raise HTTPException(503, f"Model unavailable: {runtime.load_error}")
+    return runtime.model_metadata
+
+
+@app.get("/historical-predictions")
+def historical_predictions(limit: int = Query(default=300, ge=1, le=1000)):
+    if not HIST_DATA.exists():
+        raise HTTPException(503, "Missing historical_predictions.csv")
+    return runtime.get_historical_predictions(limit=limit)
 
 
 @app.post("/reload")

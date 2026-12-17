@@ -38,7 +38,34 @@ test.before(async () => {
     request.on('end', () => {
       if (request.url === '/health') {
         response.writeHead(200, { 'Content-Type': 'application/json' });
-        response.end(JSON.stringify({ status: 'ok', model_loaded: true, base_dataset_present: true }));
+        response.end(JSON.stringify({
+          status: 'ok',
+          model_loaded: true,
+          base_dataset_present: true,
+          architecture: 'InductiveTwoHopGCN (287->48->48->3)',
+          layer_dimensions: [287, 48, 48, 3],
+          classes: ['Catalyst', 'Collaborator', 'Observer']
+        }));
+        return;
+      }
+      if (request.url === '/model-info') {
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({
+          architecture: 'InductiveTwoHopGCN',
+          layer_dimensions: [287, 48, 48, 3],
+          input_features: 287,
+          hidden_features: 48,
+          num_classes: 3,
+          classes: ['Catalyst', 'Collaborator', 'Observer']
+        }));
+        return;
+      }
+      if (request.url.startsWith('/historical-predictions')) {
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({
+          summary: { present: true, total_records: 300, disjoint_from_base_graph: true, accuracy: 0.92 },
+          records: []
+        }));
         return;
       }
       if (request.url === '/predict') {
@@ -49,12 +76,14 @@ test.before(async () => {
         response.writeHead(200, { 'Content-Type': 'application/json' });
         response.end(JSON.stringify({
           predicted_class: hasEdges ? 'Collaborator' : 'Observer',
+          predicted_category: hasEdges ? 'Collaborator' : 'Observer',
           probabilities: hasEdges
             ? { Catalyst: 18.0, Collaborator: 72.5, Observer: 9.5 }
             : { Catalyst: 15.0, Collaborator: 30.0, Observer: 55.0 },
           kind: payload.kind || 'baseline',
           model: {
-            architecture: '2-layer GCN',
+            architecture: 'InductiveTwoHopGCN',
+            layer_dimensions: [287, 48, 48, 3],
             classes: ['Catalyst', 'Collaborator', 'Observer'],
             inference_only: true
           },
@@ -219,6 +248,15 @@ test('full teacher-student onboarding, authorization, connection, and prediction
   const explRes = await req('POST', '/api/ml/explain', { communityId, kind: 'updated' }, studentAuth);
   assert.equal(explRes.status, 200);
   assert.equal(explRes.data.predicted_class, 'Collaborator');
+
+  // Public model-info & historical-predictions proxies
+  const modelInfoRes = await req('GET', '/api/public/model-info');
+  assert.equal(modelInfoRes.status, 200);
+  assert.deepEqual(modelInfoRes.data.layer_dimensions, [287, 48, 48, 3]);
+
+  const histPubRes = await req('GET', '/api/public/historical-predictions?limit=10');
+  assert.equal(histPubRes.status, 200);
+  assert.equal(histPubRes.data.summary.total_records, 300);
 
   // Legacy predictions stored in MongoDB remain readable without silent relabelling
   await Prediction.create({

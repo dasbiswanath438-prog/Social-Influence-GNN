@@ -52,6 +52,8 @@ module.exports = {
   predict: (payload) => mlRequest('/predict', { method: 'POST', body: payload }),
   explain: (payload) => mlRequest('/explain', { method: 'POST', body: payload }),
   getHealth: () => mlRequest('/health', { timeoutMs: 4000 }),
+  getModelInfo: () => mlRequest('/model-info', { timeoutMs: 4000 }),
   getGraphSummary: (limit = 120) => mlRequest(`/graph/summary?limit=${encodeURIComponent(limit)}`, { timeoutMs: 8000 }),
-  getBenchmarks: () => mlRequest('/benchmarks', { timeoutMs: 10000 })
+  getBenchmarks: () => mlRequest('/benchmarks', { timeoutMs: 10000 }),
+  getHistoricalPredictions: (limit = 300) => mlRequest(`/historical-predictions?limit=${encodeURIComponent(limit)}`, { timeoutMs: 8000 })
 };

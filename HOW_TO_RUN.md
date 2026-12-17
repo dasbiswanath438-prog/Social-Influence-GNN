@@ -37,10 +37,10 @@ py -3.12 -m venv .venv
 cd ..
 ```
 Check that the required model and CSV files exist:
-- `ml-service/models/social_influence_gcn_model.pth`
-- `ml-service/data/base_students.csv` (600 rows)
-- `ml-service/data/friendship_edges.csv` (3,117 edges)
-- `ml-service/data/historical_predictions.csv` (600 rows)
+- `ml-service/models/social_influence_gcn_model.pth` (`InductiveTwoHopGCN`, `287 -> 48 -> 48 -> 3`)
+- `ml-service/data/base_students.csv` (600 rows, `USR10001`–`USR10600`)
+- `ml-service/data/friendship_edges.csv` (2,802 edges)
+- `ml-service/data/historical_predictions.csv` (300 disjoint inductive validation rows, `USR20001`–`USR20300`)
 
 ### Step C: Set Up the Node/Express Backend (`backend/`)
 ```powershell
@@ -115,7 +115,7 @@ Expected fields:
    - Sign in with the activated `student_id` and password.
    - Under **Prediction Analysis**, click **Run Baseline (Isolated)** to evaluate the student's 6 features with self-loop only.
    - Under **Student Connections**, connect to one or more imported community peers.
-   - Click **Run Updated (With Graph)** to run transductive 2-layer GCN inference across the community graph and inspect the probability shift (`pp`) and **Explain Latest** (`Gradient x Input` TF-IDF attributions + connected peer classes).
+   - Click **Run Updated (With Graph)** to run `InductiveTwoHopGCN` inference across the community graph and inspect the probability shift (`pp`) and **Explain Latest** (6-feature masking sensitivity, `Gradient x Input` hybrid attributions, learned hop gates, and connected peer classes).
 
 ---
 
@@ -135,7 +135,7 @@ cd ml-service
 ```
 
 ### Regenerate Multi-Model GNN Benchmarks
-Evaluates all 7 models (`Saved GCN`, `Saved GCN No-Edges Ablation`, `Logistic Regression`, `2-Layer MLP`, `Retrained GCN`, `GraphSAGE`, `GAT`) on the 480/120 split and saves `ml-service/models/benchmark_results.json`:
+Evaluates the active `InductiveTwoHopGCN` (including disjoint validation on `historical_predictions.csv` and no-edges ablation) alongside baseline models (`Logistic Regression`, `2-Layer MLP`, `Retrained InductiveTwoHopGCN`, `Vanilla GCN`, `GraphSAGE`, `GAT`) and saves `ml-service/models/benchmark_results.json`:
 ```powershell
 cd ml-service
 .\.venv\Scripts\python.exe -m app.benchmarks

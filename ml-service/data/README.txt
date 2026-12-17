@@ -1,10 +1,10 @@
 REQUIRED FOR LIVE GCN INFERENCE & EVALUATION:
 The active student feature dataset at base_students.csv includes user_id (or student_id), name, gender,
 the six engagement feature columns:
-  content_engagement_rate, discussion_participation, knowledge_sharing_frequency,
-  content_creation_rate, interaction_diversity, learning_activity
+  JSON columns: content_engagement_rate, interaction_diversity, learning_activity
+  Text columns: discussion_participation, knowledge_sharing_frequency, content_creation_rate
 and the target column behaviour_category (Catalyst, Collaborator, Observer).
-The supplied friendship_edges.csv is the 3,117-edge undirected reference graph across all 600 base nodes.
-The updated historical_predictions.csv contains 500 predictions for USR10601-USR11100 (Catalyst/Collaborator/Observer).
-Legacy base_students_legacy_good_bad_average.csv and historical_predictions_legacy_good_bad_average.csv
-are backed up under ml-service/data/backup/.
+The supplied friendship_edges.csv contains 2,802 undirected edges (source, target) across USR10001-USR10600.
+The updated historical_predictions.csv contains 300 disjoint inductive validation predictions (USR20001-USR20300)
+with predicted_category, actual_category, is_correct, and class probabilities.
+Legacy artifacts are backed up under ml-service/data/backup/.
